@@ -1,5 +1,6 @@
-"""Durable, resumable search collection. checkpoint.json is authoritative."""
+"""Raw records live in CSV; checkpoint.json keeps only resume information."""
 
+import csv
 import hashlib
 import json
 from copy import deepcopy
@@ -30,13 +31,17 @@ class CollectionState:
     def __init__(self, root, folder, data):
         self.root, self.folder, self.data = Path(root).resolve(), Path(folder).resolve(), data
         self.manifest = data['manifest']
+        self.manifest.setdefault('requests', [])
+        self.manifest.setdefault('sessions', [])
+        data.setdefault('errors', [])
         self.rows, self.queue = data['rows'], data['queue']
         # Rebuild observed and collected IDs on resume. In-memory rows may lead
         # the durable checkpoint by fewer than CHECKPOINT_BATCH_SIZE cards.
-        self.seen_ids = {identifier for page in self.manifest['pages'] for identifier in page['job_ids']}
         self.stored_ids = {row['job_id'] for row in self.rows}
+        self.seen_ids = self.stored_ids | {
+            identifier for page in self.manifest['pages'] for identifier in page.get('job_ids', [])}
         self._cards_since_checkpoint = 0
-        self._csv_dirty = bool(self.rows)  # Resume republishes CSV from the checkpoint.
+        self._csv_dirty = True  # Also create an empty CSV and discard uncommitted trailing rows on resume.
 
     @classmethod
     def create(cls, root, profiles, config, output_directory=None):
@@ -53,7 +58,7 @@ class CollectionState:
                     'sessions': [], 'data_directory': path_reference(folder, root)}
         queue = [{'profile_index': index, 'url': profile['url'], 'page_number': 1, 'offset': 0}
                  for index, profile in enumerate(profiles)]
-        state = cls(root, folder, {'checkpoint_version': 5, 'manifest': manifest,
+        state = cls(root, folder, {'checkpoint_version': 6, 'manifest': manifest,
                                   'rows': [], 'queue': queue, 'errors': []})
         state.save()
         return state
@@ -62,10 +67,28 @@ class CollectionState:
     def resume(cls, root, folder):
         data = json.loads((Path(folder) / 'checkpoint.json').read_text(encoding='utf-8'))
         manifest = data['manifest']
-        if data.get('checkpoint_version') != 5 or manifest.get('schema_version') != SCHEMA_VERSION:
+        if data.get('checkpoint_version') not in {5, 6} or manifest.get('schema_version') != SCHEMA_VERSION:
             raise ValueError('Checkpoint/schema version mismatch; start a new run')
         if manifest.get('parser_fingerprint') != parser_fingerprint():
             raise ValueError('Parser changed; start a new run instead of mixing extraction rules')
+        if data['checkpoint_version'] == 6:
+            count = manifest['records_collected']
+            if not isinstance(count, int) or isinstance(count, bool) or count < 0:
+                raise ValueError('Invalid committed CSV row count')
+            data['rows'] = []
+            if count:
+                try:
+                    with (Path(folder) / 'jobs_topcv.csv').open(encoding='utf-8-sig', newline='') as stream:
+                        reader = csv.reader(stream, strict=True)
+                        if next(reader, None) != FIELDS:
+                            raise ValueError('Invalid raw CSV header')
+                        for _ in range(count):
+                            values = next(reader, None)
+                            if values is None or len(values) != len(FIELDS):
+                                raise ValueError('Committed CSV rows are missing or malformed')
+                            data['rows'].append(dict(zip(FIELDS, values)))
+                except (FileNotFoundError, csv.Error) as exc:
+                    raise ValueError('Raw CSV is missing or malformed; restore it before resuming') from exc
         ids = [row['job_id'] for row in data['rows']]
         if len(set(ids)) != len(ids) or any(set(row) != set(FIELDS) for row in data['rows']):
             raise ValueError('Invalid checkpoint rows or duplicate IDs')
@@ -79,8 +102,8 @@ class CollectionState:
             if task.get('initialized'):
                 state.validate_task(task)
         manifest['data_directory'] = path_reference(state.folder, state.root)
-        # Restore CSV from the validated checkpoint.
-        state.save(export_csv=True)
+        # v5 still restores CSV from its rows; v6 discards CSV rows ahead of the last commit.
+        state.save()
         return state
 
     def begin_pass(self, start_page, target_page):
@@ -198,20 +221,39 @@ class CollectionState:
         if following:
             self.queue.append({'profile_index': task['profile_index'], 'url': following,
                                'page_number': task['page_number'] + 1, 'offset': 0})
-        self.save(export_csv=True)
+        self.save()
 
-    def save(self, *, export_csv=False):
-        self.manifest.update(updated_at=utc_now(), records_collected=len(self.rows),
-            errors_count=len(self.data['errors']), pending_tasks=len(self.queue),
-            missing_counts={key: sum(row[key] in ('', None) for row in self.rows) for key in FIELDS})
-        # Commit rows and offset together; CSV can be recovered from this state.
-        write_json(self.folder / 'checkpoint.json', self.data)
+    def save(self):
+        self.manifest.update(updated_at=utc_now(), records_collected=len(self.rows))
+        # Publish CSV first. An old checkpoint ignores trailing rows if its replacement
+        # is interrupted, then replays those cards from its saved offset.
+        self.publish()
+        boundary = self.manifest.get('active_pass_start_index', 0)
+        manifest = {key: self.manifest[key] for key in (
+            'run_id', 'started_at', 'schema_version', 'source', 'profiles', 'parser_fingerprint',
+            'data_directory', 'result', 'stop_reason', 'updated_at', 'records_collected',
+            'not_before', 'rate_delay', 'auto_resume') if key in self.manifest}
+        manifest['active_pass_start_index'] = 0
+        pending = {task['page_index'] for task in self.queue if task.get('initialized')}
+        manifest['pages'] = [
+            dict(page) if index in pending else {
+                key: page[key] for key in ('url', 'page_number', 'collected_at')}
+            for index, page in enumerate(self.manifest['pages']) if index >= boundary]
+        # Retry-After is the only request history used by the resume controller.
+        latest = self.manifest['requests'][-1:]
+        manifest['requests'] = [
+            {'at': request['at'], 'response_headers': {'retry-after': request['response_headers']['retry-after']}}
+            for request in latest if request.get('response_headers', {}).get('retry-after')]
+        queue = [dict(task) for task in self.queue]
+        for task in queue:
+            if task.get('initialized'):
+                task['page_index'] -= boundary
+        write_json(self.folder / 'checkpoint.json', {
+            'checkpoint_version': 6, 'manifest': manifest, 'queue': queue})
         self._cards_since_checkpoint = 0
-        if export_csv:
-            self.publish()
 
     def publish(self):
-        if self.rows and self._csv_dirty:
+        if self._csv_dirty:
             write_csv(self.folder / 'jobs_topcv.csv', self.rows, FIELDS)
             self._csv_dirty = False
 
@@ -224,4 +266,4 @@ class CollectionState:
             self.manifest.pop('stop_reason', None)
         if self.manifest['sessions']:
             self.manifest['sessions'][-1].update(finished_at=utc_now(), result=result, reason=reason)
-        self.save(export_csv=True)
+        self.save()

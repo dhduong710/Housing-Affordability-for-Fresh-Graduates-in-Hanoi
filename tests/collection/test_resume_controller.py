@@ -57,7 +57,7 @@ class AutoResumeTests(unittest.TestCase):
 
     def browser(self, state, *args, **kwargs):
         owner = self
-        session = len(state.manifest["sessions"])
+        session = len(owner.launched) + 1
         owner.launched.append((session, owner.clock()))
 
         class Browser:
@@ -139,7 +139,7 @@ class AutoResumeTests(unittest.TestCase):
         self.blocks = {session: (session + 1, 403) for session in range(1, 8)}
         self.assertEqual(self.run_auto(), 0)
         _, data = self.checkpoint()
-        self.assertEqual(len(data["rows"]), 20)
+        self.assertEqual(data["manifest"]["records_collected"], 20)
         self.assertEqual(data["manifest"]["auto_resume"]["resumes_used"], 7)
         self.assertEqual(sum(self.clock.sleeps), 7 * 120)
         self.assertEqual(

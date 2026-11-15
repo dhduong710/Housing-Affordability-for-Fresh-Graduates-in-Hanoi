@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from collection.common.storage import write_json
 from collection.jobs.collection_runner import collect, open_collection
 from collection.jobs.crawl_jobs import load_config, main
 from collection.jobs.resume_controller import run_auto_collection
@@ -63,16 +64,15 @@ class EnvironmentConfigurationTests(unittest.TestCase):
                 self.assertEqual(main(), 0)
                 saved = json.loads((folder / 'checkpoint.json').read_text())
                 self.assertEqual(saved['queue'][0]['offset'], 2)
-                session = saved['manifest']['sessions'][-1]
-                self.assertFalse(session['headless'])
-                self.assertEqual(session['request_policy']['timeout'], 90)
+                self.assertNotIn('sessions', saved['manifest'])
                 self.assertEqual(saved['manifest']['auto_resume']['base_cooldown_seconds'], 60)
 
                 env.write_text('JOBS_RESUME="data/raw/jobs/team run"\nJOBS_OUTPUT_DIRECTORY=\n'
                                'JOBS_MAX_JOBS=\nJOBS_END=\n', encoding='utf-8')
                 self.assertEqual(main(), 0)
                 saved = json.loads((folder / 'checkpoint.json').read_text())
-                self.assertEqual([row['job_id'] for row in saved['rows']], ['1', '2', '3', '4'])
+                self.assertEqual(saved['manifest']['records_collected'], 4)
+                self.assertNotIn('rows', saved)
                 self.assertEqual(clients[-1].calls, [('list', 2)])
                 self.assertEqual(saved['manifest']['auto_resume']['target_page'], 2)
 
@@ -80,9 +80,9 @@ class EnvironmentConfigurationTests(unittest.TestCase):
                     stream.write('JOBS_START=1\nJOBS_END=1\n')
                 self.assertEqual(main(), 0)
                 saved = json.loads((folder / 'checkpoint.json').read_text())
-                self.assertEqual(len(saved['rows']), 4)
+                self.assertEqual(saved['manifest']['records_collected'], 4)
                 self.assertEqual(clients[-1].calls, [('list', 1)])
-                self.assertEqual(saved['manifest']['collection_passes'][-1]['start_page'], 1)
+                self.assertNotIn('collection_passes', saved['manifest'])
 
     def test_invalid_env_stops_before_opening_a_run(self):
         cases = [
@@ -137,16 +137,18 @@ class CollectionOutputTests(unittest.TestCase):
             self.assertFalse((root / "reports").exists())
             checkpoint = json.loads((restored.folder / "checkpoint.json").read_text())
             manifest = checkpoint["manifest"]
-            self.assertEqual(checkpoint["checkpoint_version"], 5)
+            self.assertEqual(checkpoint["checkpoint_version"], 6)
             self.assertEqual(
                 {p.name for p in restored.folder.iterdir()},
                 {"checkpoint.json", "jobs_topcv.csv"},
             )
             self.assertEqual(manifest["records_collected"], 4)
             self.assertEqual(manifest["data_directory"], "batches/new_run")
-            self.assertEqual(manifest["errors_count"], 1)
-            self.assertEqual(checkpoint["errors"], [error])
-            self.assertEqual(restored.data["errors"], [error])
+            self.assertEqual(set(checkpoint), {"checkpoint_version", "manifest", "queue"})
+            self.assertNotIn("errors_count", manifest)
+            self.assertEqual(restored.data["errors"], [])
+            self.assertTrue(all(set(page) == {"url", "page_number", "collected_at"}
+                                for page in manifest["pages"]))
             before = (state.folder / "checkpoint.json").read_bytes()
             with self.assertRaises(FileExistsError):
                 open_collection(args, root)
@@ -227,3 +229,21 @@ class CollectionOutputTests(unittest.TestCase):
             self.assertEqual((state.folder / "checkpoint.json").read_bytes(), before)
             with dataset_lock(state.folder):
                 pass
+
+    def test_legacy_checkpoint_restores_csv_before_compacting_to_v6(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            state = open_collection(SimpleNamespace(resume=None), temporary)
+            collect(state, FakeClient(state), max_jobs=1)
+            state.data['checkpoint_version'] = 5
+            write_json(state.folder / 'checkpoint.json', state.data)
+            (state.folder / 'jobs_topcv.csv').write_text('broken old export', encoding='utf-8')
+            restored = CollectionState.resume(temporary, state.folder)
+            self.assertEqual(restored.rows, state.rows)
+            self.assertEqual(restored.queue[0]['offset'], 1)
+            saved = json.loads((state.folder / 'checkpoint.json').read_bytes())
+            self.assertEqual(saved['checkpoint_version'], 6)
+            self.assertNotIn('rows', saved)
+            client = FakeClient(restored)
+            collect(restored, client)
+            self.assertEqual(client.calls, [('list', 2)])
+            self.assertEqual([row['job_id'] for row in restored.rows], ['1', '2', '3', '4'])

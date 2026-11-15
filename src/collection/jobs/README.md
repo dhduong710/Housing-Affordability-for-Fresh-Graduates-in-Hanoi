@@ -66,27 +66,67 @@ JOBS_OUTPUT_DIRECTORY=
 1. Mở browser với profile tạm, đọc và áp dụng robots.
 2. Dùng goto cho trang đầu hoặc trang cần khôi phục.
 3. Trích các thẻ, lưu cards/thông tin phân trang vào checkpoint.
-4. Cập nhật rows, ID và offset trong RAM; commit checkpoint mỗi 10 thẻ, gồm cả thẻ trùng.
-5. Hoàn tất trang: lưu checkpoint và xuất CSV nếu có tin mới.
+4. Cập nhật rows, ID và offset trong RAM; mỗi 10 thẻ, ghi CSV nếu có tin mới rồi commit checkpoint.
+5. Hoàn tất trang: lưu tiến độ và trang tiếp theo.
 6. Click Next nguyên bản và chờ document/AJAX đúng trang.
 7. Kết thúc tại giới hạn chỉ định hoặc khi nguồn hết Next/kết quả rỗng.
 
-Checkpoint v5/schema v7 giữ rows, queue, cards, offset và checksum.
-Resume yêu cầu checkpoint v5 và fingerprint parser khớp với code hiện tại.
-Resume dùng thứ tự thẻ đã lưu. `seen_ids` chứa ID đã quan sát,
-`stored_ids` chứa ID trong rows của phiên; trang toàn ID cũ vẫn chuyển tiếp.
-Checkpoint là mốc commit bền vững. Khi tiến trình tắt đột ngột, resume xử lý lại
-phần chưa commit từ cards đã lưu, tối đa một batch 10 thẻ nếu bị ngắt trong lúc ghi.
-Ctrl+C, lỗi và giới hạn thu thập lưu ngay phần đang dở cùng CSV.
-Resume tái tạo CSV từ checkpoint trước khi tiếp tục. CSV trong lúc crawl phản ánh
-trang hoặc điểm dừng đã xuất gần nhất.
+CSV và checkpoint cùng xác định mốc phục hồi của dataset:
+
+| Thành phần | Thông tin được lưu và cách sử dụng |
+| --- | --- |
+| `jobs_topcv.csv` | Các tin đã thu, đủ 10 cột raw schema v7; `job_id` dùng dựng tập chống trùng |
+| `manifest.records_collected` | Số dòng CSV đã commit, được đọc khi resume |
+| `queue` | URL, số trang và offset của công việc đang dở hoặc chờ xử lý |
+| Cards và checksum | Nội dung, thứ tự thẻ đã lấy của trang đang dở; offset tính cả thẻ trùng |
+| `manifest.pages` | Trang đang dở và tóm tắt URL/số trang/thời điểm của các trang trong lượt quét hiện tại, dùng kiểm tra vòng lặp |
+| Phiên bản và hạn chờ | Checkpoint/schema, fingerprint parser, delay, mục tiêu và deadline phục hồi |
+
+Định dạng xuất là checkpoint v6. Resume hỗ trợ checkpoint v5/v6 và yêu cầu raw schema
+v7 cùng fingerprint parser khớp với code hiện tại. Checkpoint v5 được đọc, xuất CSV
+và ghi lại theo định dạng v6 trong lần resume.
+
+Mỗi batch gồm 10 thẻ đã xử lý, tính cả thẻ trùng. CSV có tin mới được ghi atomic trước
+khi checkpoint chốt số dòng và offset. Ctrl+C, lỗi và giới hạn thu thập chốt batch đang dở.
+Khi bị ngắt giữa hai lần ghi, resume đọc đúng số dòng CSV đã commit, dựng tập ID rồi
+tiếp tục từ cards/offset đã lưu. Các thẻ vượt mốc commit được xử lý lại từ snapshot đó.
+`stored_ids` là ID các dòng đã khôi phục; `seen_ids` gồm các ID đó và ID của trang đang dở.
+
+Giữ CSV và checkpoint cùng thư mục dataset. Phục hồi CSV từ bản sao lưu khi file cần
+được sửa trước khi resume. Đọc dữ liệu đầu vào và kiểm tra cấu trúc hoàn tất trước khi ghi tiếp.
 
 Đường dẫn dataset trong checkpoint được lưu tương đối với gốc repository, dùng `/`.
 Khi chuyển checkout sang máy khác, đặt `JOBS_RESUME` theo vị trí run trong checkout đó.
 
-`JOBS_RESUME=PATH` cùng `JOBS_START=N` lưu queue cũ vào lịch sử rồi mở lượt mới từ N.
+`JOBS_RESUME=PATH` cùng `JOBS_START=N` mở lượt mới từ N và giữ dữ liệu CSV đã thu.
 Dataset giữ bản thu đầu tiên của mỗi ID. Phần nhận diện tin đăng xem
 [data dictionary](../../../docs/jobs_schema.md).
+
+## Resume và theo dõi tiến độ
+
+Chạy PowerShell từ gốc repository. Ví dụ tiếp tục dataset `my_run` đến trang 200:
+
+```powershell
+$env:JOBS_RESUME='data/raw/jobs/my_run'; $env:JOBS_OUTPUT_DIRECTORY=''; $env:JOBS_MAX_JOBS=''; $env:JOBS_START=''; $env:JOBS_END='200'; .\.venv\Scripts\python.exe -B src/collection/jobs/crawl_jobs.py
+```
+
+`JOBS_START` trống tiếp tục công việc trong `queue`, dùng cards/offset của trang đang dở.
+`JOBS_END` trống dùng mục tiêu đã lưu. Đặt `JOBS_START=N` mở lượt quét từ trang N,
+giữ dữ liệu và tập ID của dataset; `JOBS_END` xác định trang cuối của lượt đó.
+
+Với lỗi browser cần kiểm tra, xem `manifest.stop_reason`, xử lý nguyên nhân rồi chọn
+`JOBS_START` bằng trang muốn mở lại. Các lần resume tiếp theo dùng `JOBS_START` trống
+để tiếp tục đúng vị trí đã commit. Biến môi trường đã đặt có hiệu lực trong phiên PowerShell đó.
+
+Xem trang đang dở hoặc chờ xử lý:
+
+```powershell
+$s=Get-Content -Raw 'data/raw/jobs/my_run/checkpoint.json' | ConvertFrom-Json; $s.queue | Select-Object page_number,offset,url
+```
+
+`manifest.records_collected` cho biết số tin đã commit; `manifest.result` và
+`manifest.auto_resume` cho biết kết quả, mục tiêu và lịch chờ phục hồi. So sánh trang
+trong `queue` với `target_page` để xác định công việc thuộc giới hạn hiện tại.
 
 ## Chờ và phục hồi lỗi
 
@@ -120,11 +160,10 @@ data/raw/jobs/<run_id>/
   checkpoint.json
 ```
 
-CSV UTF-8 BOM có 10 cột raw. Checkpoint là nguồn phục hồi; các file đầu ra được
-tái xuất từ trạng thái trong RAM. Checkpoint dùng JSON nhiều dòng, thụt lề 2 dấu cách,
-giữ thông tin run, tiến độ, request, số liệu chất lượng và lỗi chi tiết.
-Header được ghi theo danh sách cho phép;
-401/403 có thêm access_diagnostic phục vụ kiểm tra truy cập.
+CSV UTF-8 BOM giữ dữ liệu raw. Checkpoint v6 dùng JSON nhiều dòng, thụt lề 2 dấu cách,
+gồm `checkpoint_version`, `manifest` và `queue`. Manifest giữ thông tin phục hồi,
+tóm tắt các trang của lượt quét hiện tại và Retry-After gần nhất khi có yêu cầu chờ.
+Các sự kiện tiến độ, cooldown và kết quả được in ra terminal dưới dạng JSON.
 
 Nguồn là thẻ tin danh sách; dữ liệu detail cần một bước thu thập riêng.
 Thứ tự tin thay đổi theo thời gian, nên kết quả là mẫu quan sát tại các lần truy cập.
@@ -148,7 +187,7 @@ Thứ tự tin thay đổi theo thời gian, nên kết quả là mẫu quan sá
 
 ```powershell
 python src/preprocessing/preprocess_jobs.py --input data/raw/jobs/<run_id>
-python -m unittest discover -s tests -t . -v
+.\.venv\Scripts\python.exe -X utf8 -B -m unittest discover -s tests -t . -v
 ```
 
 Xem [preprocessing](../../preprocessing/README.md) và

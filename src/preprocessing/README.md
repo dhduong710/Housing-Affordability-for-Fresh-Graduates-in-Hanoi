@@ -22,7 +22,10 @@ reports/preprocessing/jobs/<run_id>/quality_report.json
 
 Chạy lại cập nhật processed/báo cáo của run. Mỗi lần xử lý đọc một bản raw CSV tại
 thời điểm bắt đầu; chạy sau khi crawl hoàn tất để bàn giao đủ dữ liệu của lượt thu.
-Trong lúc crawler chạy, CSV được cập nhật ở cuối trang có tin mới và tại điểm dừng.
+Trong lúc crawler chạy, CSV có tin mới được cập nhật mỗi batch 10 thẻ đã xử lý
+và tại điểm dừng. Crawler ghi CSV trước khi checkpoint chốt tiến độ; preprocessing
+đọc bản CSV tại thời điểm bắt đầu. Khi bàn giao, chọn bản xuất sau khi lượt crawl dừng
+và dùng `input_sha256` để xác định đúng snapshot đã xử lý.
 
 ## Luồng
 

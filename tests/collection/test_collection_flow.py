@@ -54,12 +54,18 @@ class SearchResumeTests(unittest.TestCase):
         self.assertTrue(all(row["location"] == "Hồ Chí Minh" for row in state.rows))
         self.assertEqual(state.queue, [])
 
-    def test_page_cap_keeps_frontier_and_csv_is_recovered(self):
+    def test_page_cap_keeps_frontier_and_requires_valid_raw_csv(self):
         self.assertEqual(
             collect(self.state, FakeClient(self.state), max_pages=1),
             ("limited", "max_pages"),
         )
+        original = (self.state.folder / "jobs_topcv.csv").read_bytes()
         (self.state.folder / "jobs_topcv.csv").write_text("broken")
+        before = (self.state.folder / "checkpoint.json").read_bytes()
+        with self.assertRaisesRegex(ValueError, "CSV header"):
+            CollectionState.resume(self.root, self.state.folder)
+        self.assertEqual((self.state.folder / "checkpoint.json").read_bytes(), before)
+        (self.state.folder / "jobs_topcv.csv").write_bytes(original)
         restored = CollectionState.resume(self.root, self.state.folder)
         with (restored.folder / "jobs_topcv.csv").open(
             encoding="utf-8-sig", newline=""
@@ -185,9 +191,9 @@ class BatchCollectionTests(unittest.TestCase):
             self.assertEqual(collect(state, FiftyCardClient(state), max_pages=1),
                              ("limited", "max_pages"))
             self.assertEqual(checkpoints.call_count, 7)
-            self.assertEqual(exports.call_count, 1)
+            self.assertEqual(exports.call_count, 5)
             state.finish("limited", "max_pages")
-            self.assertEqual(exports.call_count, 1)
+            self.assertEqual(exports.call_count, 5)
         with (state.folder / "jobs_topcv.csv").open(encoding="utf-8-sig", newline="") as stream:
             self.assertEqual(len(list(csv.DictReader(stream))), 50)
 
@@ -218,8 +224,8 @@ class BatchCollectionTests(unittest.TestCase):
                 collect(state, FiftyCardClient(state), max_pages=1)
         checkpoint = json.loads((state.folder / "checkpoint.json").read_text())
         self.assertEqual(checkpoint["queue"][0]["offset"], 20)
-        self.assertEqual(len(checkpoint["rows"]), 20)
-        self.assertFalse((state.folder / "jobs_topcv.csv").exists())
+        self.assertNotIn("rows", checkpoint)
+        self.assertEqual(checkpoint["manifest"]["records_collected"], 20)
 
         restored = CollectionState.resume(self.root, state.folder)
         self.assertEqual(restored.stored_ids, {str(i) for i in range(1, 21)})
@@ -258,7 +264,7 @@ class BatchCollectionTests(unittest.TestCase):
                 self.assertTrue(client.closed)
                 checkpoint = json.loads((state.folder / "checkpoint.json").read_text())
                 self.assertEqual(checkpoint["queue"][0]["offset"], 17)
-                self.assertEqual(len(checkpoint["rows"]), 17)
+                self.assertEqual(checkpoint["manifest"]["records_collected"], 17)
                 self.assertEqual(checkpoint["manifest"]["result"],
                                  {"limit": "limited", "interrupt": "interrupted", "error": "failed"}[stop])
                 with (state.folder / "jobs_topcv.csv").open(encoding="utf-8-sig", newline="") as stream:
@@ -278,7 +284,7 @@ class BatchCollectionTests(unittest.TestCase):
         def interrupt_commit(source, target):
             if Path(target).name == "checkpoint.json":
                 pending = json.loads(Path(source).read_text(encoding="utf-8"))
-                if len(pending["rows"]) == 30:
+                if pending["manifest"]["records_collected"] == 30:
                     raise AbruptExit()
             return replace_with_retry(source, target)
 
@@ -287,8 +293,10 @@ class BatchCollectionTests(unittest.TestCase):
                 collect(state, FiftyCardClient(state), max_pages=1)
         self.assertEqual(len(state.rows), 30)
         checkpoint = json.loads((state.folder / "checkpoint.json").read_text())
-        self.assertEqual(len(checkpoint["rows"]), 20)
+        self.assertEqual(checkpoint["manifest"]["records_collected"], 20)
         self.assertEqual(checkpoint["queue"][0]["offset"], 20)
+        with (state.folder / "jobs_topcv.csv").open(encoding="utf-8-sig", newline="") as stream:
+            self.assertEqual(len(list(csv.DictReader(stream))), 30)
         restored = CollectionState.resume(self.root, state.folder)
         client = FiftyCardClient(restored)
         collect(restored, client, max_pages=1)
@@ -335,3 +343,24 @@ class RepeatPassTests(unittest.TestCase):
         self.assertEqual(self.state.queue[0]["page_number"], 2)
         self.assertIs(self.state.queue, self.state.data["queue"])
         self.assertEqual(self.state.rows, self.original_rows)
+
+    def test_resume_keeps_only_current_pass_and_rebases_pending_page(self):
+        class ThreeCards(UpdatedListings):
+            def load(self, task):
+                if task['page_number'] == 1:
+                    self.calls.append(('list', 1))
+                    return html_page([('1', '6 tháng'), ('5', 'Không yêu cầu'), ('6', '1 năm')], True), AT
+                return super().load(task)
+
+        self.state.begin_pass(1, 2)
+        collect(self.state, ThreeCards(self.state), max_jobs=5)
+        self.state.finish("limited", "max_jobs")
+        restored = CollectionState.resume(self.root, self.state.folder)
+        self.assertEqual(restored.manifest["active_pass_start_index"], 0)
+        self.assertEqual(restored.queue[0]["page_index"], 0)
+        self.assertEqual(len(restored.manifest["pages"]), 1)
+        client = ThreeCards(restored)
+        collect(restored, client)
+        self.assertEqual(client.calls, [("list", 2)])
+        self.assertEqual(restored.rows[:4], self.original_rows)
+        self.assertEqual([row["job_id"] for row in restored.rows], ["1", "2", "3", "4", "5", "6"])
