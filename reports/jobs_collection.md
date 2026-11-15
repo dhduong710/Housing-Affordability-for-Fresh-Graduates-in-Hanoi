@@ -76,7 +76,9 @@ python src/collection/jobs/crawl_jobs.py
 Thư mục run mới được tạo theo `JOBS_OUTPUT_DIRECTORY` hoặc run ID tự sinh.
 Cấu hình đặt trong `.env` theo `.env.example`. `JOBS_RESUME` chọn dataset có sẵn;
 `JOBS_START` trống dùng tiến độ đã lưu, đặt N mở lượt quét từ trang N;
-`JOBS_END` chọn trang cuối. Khi resume, giá trị `JOBS_END` trống dùng mục tiêu đã lưu.
+`JOBS_END` chọn trang cuối. Khi resume với `JOBS_START` trống, `JOBS_END` trống
+dùng mục tiêu đã lưu. Khi đặt `JOBS_START=N` để mở lượt quét mới, `JOBS_END` trống
+nghĩa là thu đến hết Next.
 Khi cần mở rộng mục tiêu sau trang 100, lệnh PowerShell một dòng sau tiếp tục
 dataset từ queue đã lưu đến trang 200:
 
@@ -128,6 +130,7 @@ Kỳ lương tháng là giả định khi nguồn thiếu kỳ; lương giữ th
 Nhóm có đủ hai cận VND/tháng bao gồm các tin dùng giả định kỳ tháng.
 
 ## Kiểm chứng lần cập nhật
+
 
 - 4 kiểm thử preprocessing đã đạt với lệnh dưới đây.
 - Đối chiếu toàn bộ 17.131 dòng processed xác nhận thứ tự và giá trị 10 cột raw được giữ nguyên.

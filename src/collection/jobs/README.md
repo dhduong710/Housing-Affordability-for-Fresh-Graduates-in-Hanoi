@@ -28,7 +28,7 @@ Chỉnh `.env` trước khi chạy. File được đọc tại gốc repository 
 | --- | --- |
 | `JOBS_END` | Trống, thu đến hết Next; resume giữ mục tiêu đã lưu |
 | `JOBS_START` | Trống, run mới từ trang 1, resume tiếp cards/offset đang dở; đặt số để mở lượt quét mới |
-| `JOBS_MAX_JOBS` | Trống, thu toàn bộ ID trong phạm vi trang |
+| `JOBS_MAX_JOBS` | Trống, không giới hạn số tin; đặt số để giới hạn tổng ID trong dataset, gồm cả tin đã có khi resume |
 | `JOBS_OUTPUT_DIRECTORY` | Trống, tạo `data/raw/jobs/<run_id>`; nếu đặt thì thư mục phải chưa tồn tại |
 | `JOBS_RESUME` | Trống, tạo run mới; đặt đường dẫn run để tiếp tục dataset |
 | `JOBS_DELAY` | 15 giây, tối thiểu 3 |
@@ -111,8 +111,9 @@ $env:JOBS_RESUME='data/raw/jobs/my_run'; $env:JOBS_OUTPUT_DIRECTORY=''; $env:JOB
 ```
 
 `JOBS_START` trống tiếp tục công việc trong `queue`, dùng cards/offset của trang đang dở.
-`JOBS_END` trống dùng mục tiêu đã lưu. Đặt `JOBS_START=N` mở lượt quét từ trang N,
-giữ dữ liệu và tập ID của dataset; `JOBS_END` xác định trang cuối của lượt đó.
+Khi `JOBS_START` trống, `JOBS_END` trống dùng mục tiêu đã lưu. Đặt `JOBS_START=N`
+mở lượt quét từ trang N, giữ dữ liệu và tập ID của dataset; `JOBS_END` xác định
+trang cuối của lượt đó. Với lượt quét mới này, `JOBS_END` trống nghĩa là thu đến hết Next.
 
 Với lỗi browser cần kiểm tra, xem `manifest.stop_reason`, xử lý nguyên nhân rồi chọn
 `JOBS_START` bằng trang muốn mở lại. Các lần resume tiếp theo dùng `JOBS_START` trống
