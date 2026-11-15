@@ -26,7 +26,7 @@
   "policy_version": "jobs-0-24-months-month-default-v2",
   "run_id": "20261103T135708605718Z_topcv_browser",
   "input_file": "data/raw/jobs/20261103T135708605718Z_topcv_browser/jobs_topcv.csv",
-  "input_sha256": "4779f73e4d9e0e0ac75a385d7c8efe6dacdd61e3c71a02e6b32944639fe32b61",
+  "input_sha256": "ffa2e04291f554531236aa852c250b1f9b9aba63ee5bfb0a5f636991a9dbd425",
   "rules_sha256": "95c61b6861722bc08a66dba5062b605d001d3455f8a709280e251a82ac8163e9",
   "experience_policy": {
     "interval_months": [
@@ -44,39 +44,39 @@
     "missing_bound": "null"
   },
   "row_counts": {
-    "raw": 11200,
-    "processed": 11200,
+    "raw": 17131,
+    "processed": 17131,
     "dropped": 0,
     "duplicate_source_job_id_rows": 0,
-    "eligible_hanoi_entry_level": 3881,
-    "salary_numeric": 7806,
-    "eligible_salary_numeric": 3022,
-    "salary_closed_monthly_vnd": 7070,
-    "eligible_salary_closed_monthly_vnd": 2759
+    "eligible_hanoi_entry_level": 5925,
+    "salary_numeric": 11797,
+    "eligible_salary_numeric": 4613,
+    "salary_closed_monthly_vnd": 10785,
+    "eligible_salary_closed_monthly_vnd": 4255
   },
   "classification": {
     "is_hanoi": {
-      "true": 4957,
-      "false": 5926,
-      "unknown": 317
+      "true": 7504,
+      "false": 9174,
+      "unknown": 453
     },
     "is_multi_location": {
-      "true": 1295,
-      "false": 9905,
+      "true": 1818,
+      "false": 15313,
       "unknown": 0
     },
     "is_entry_level": {
-      "true": 9095,
-      "false": 2105,
+      "true": 13900,
+      "false": 3231,
       "unknown": 0
     },
     "is_eligible": {
-      "true": 3881,
-      "false": 7041,
-      "unknown": 278
+      "true": 5925,
+      "false": 10814,
+      "unknown": 392
     }
   },
-  "eligible_fraction": 0.346518,
+  "eligible_fraction": 0.345864,
   "missing_raw": {
     "job_id": 0,
     "source": 0,
@@ -91,16 +91,16 @@
   },
   "missing_derived": {
     "location_normalized": 0,
-    "is_hanoi": 317,
+    "is_hanoi": 453,
     "is_multi_location": 0,
     "experience_min_months": 0,
-    "experience_max_months": 2480,
+    "experience_max_months": 3742,
     "is_entry_level": 0,
-    "salary_min": 3735,
-    "salary_max": 3753,
-    "salary_currency": 3385,
+    "salary_min": 5815,
+    "salary_max": 5818,
+    "salary_currency": 5323,
     "salary_period": 0,
-    "is_eligible": 278
+    "is_eligible": 392
   },
   "output_file": "data/processed/jobs/20261103T135708605718Z_topcv_browser_schema_v2/salary_clean.csv",
   "limitations": [
@@ -110,5 +110,5 @@
     "Unspecified salary periods use month; amounts retain the advertised currency and pay basis.",
     "Analysis requires sample validation, occupation grouping and selection of comparable salary records."
   ],
-  "output_sha256": "2ccbb5af5d36f8d1967cc68fc68eebb112269b75d0c5910e637f3af8424b9352"
+  "output_sha256": "eefdc0df2708881beff578f020ce431a5850842787e3dfc28298818f6fc18ef5"
 }
