@@ -1,0 +1,20 @@
+{
+  "schema_version": "dq-integration-v2",
+  "salary_selection": "exclude_known_outside_hanoi_or_missing_salary_label",
+  "salary_keep_unknown_location": true,
+  "salary_keep_all_experience": true,
+  "salary_warnings_do_not_exclude": true,
+  "experience_limit_months": 12,
+  "experience_match": "nonempty_intersection",
+  "accept_multi_location_hanoi": true,
+  "assume_salary_month_if_unspecified": true,
+  "administrative_reference": "source_labels_no_boundary_remapping",
+  "housing_unit_price_review_min_million": 10,
+  "housing_unit_price_review_max_million": 500,
+  "housing_area_review_max_m2": 500,
+  "housing_price_mismatch_tolerance": 0.01,
+  "housing_area_mismatch_tolerance": 0.02,
+  "manual_qa_sample_per_dataset": 50,
+  "random_seed": 4142
+}
+
