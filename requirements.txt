@@ -1,3 +1,8 @@
 # Python >=3.11. Data Quality & Integration uses the standard library only.
-# No crawler, EDA, ML, or dashboard dependencies are required for this module.
-
+# EDA & Visualization dependencies (versions used to execute the notebooks).
+numpy==2.3.5
+pandas==2.2.3
+matplotlib==3.10.8
+nbformat==5.10.4
+nbclient==0.10.4
+ipykernel==7.2.0

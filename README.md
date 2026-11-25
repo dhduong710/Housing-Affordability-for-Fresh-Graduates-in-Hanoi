@@ -32,10 +32,10 @@ src/preprocessing/
   reporting.py, schema.py        # Sinh báo cáo QA và dictionary
 tests/                          # Domain và pipeline regression tests
 data_dictionary.md              # Định nghĩa đầy đủ các cột
-requirements.txt                # Không cần cài dependency ngoài Python
+requirements.txt                # Dependencies EDA; preprocessing chỉ dùng standard library
 ```
 
-`reports/` được tạo tại máy và **bỏ qua toàn bộ khi push Git**. Trong đó có `data_quality.md`, `quality_report.json`, `manual_qa_queue.csv`, dictionary tự sinh và `audit/`. Bảng `*_annotated.csv` giữ mọi dòng input, bảng `*_withheld.csv` giữ dòng không được chọn; chúng ở `reports/audit/` và có thể tái tạo bằng pipeline. Không có dòng bị loại mà thiếu lý do.
+Các báo cáo QA được tạo tại máy và **bỏ qua khi push Git**, ngoại trừ `reports/eda_findings.md` của Member 4. Trong đó có `data_quality.md`, `quality_report.json`, `manual_qa_queue.csv`, dictionary tự sinh và `audit/`. Bảng `*_annotated.csv` giữ mọi dòng input, bảng `*_withheld.csv` giữ dòng không được chọn; chúng ở `reports/audit/` và có thể tái tạo bằng pipeline. Không có dòng bị loại mà thiếu lý do.
 
 ## Chính sách dữ liệu
 
@@ -56,3 +56,40 @@ Queue 50 dòng mỗi nhánh vẫn cần người thu thập xác minh tại ngu�
 Ba CSV được cung cấp trong hai ZIP nhánh feature-crawl-housing-data và feature-crawl-job-data; tên archive, entry và SHA256 nằm trong `data/raw/input_manifest.json`. Parser `source_job_parsers.py` tái sử dụng từ `src/preprocessing/job_parsers.py` của ZIP jobs, bản gốc SHA256 `95c61b6861722bc08a66dba5062b605d001d3455f8a709280e251a82ac8163e9`. Thay đổi: annotation 12 tháng/cận mở, xử lý khoảng rỗng và tùy chọn giữ nhãn lương 0. Policy salary v2 theo yêu cầu người dùng thay bộ lọc kinh nghiệm trước đó. Code khác của module không phụ thuộc crawler.
 
 Raw ZIP dùng LF trong khi hash jobs ở báo cáo crawl gốc dùng CRLF; manifest lưu hash trực tiếp của file thực nhận. Không sửa raw để khớp hash cũ. Dictionary đầy đủ được giữ ở gốc; khi thay schema, cập nhật từ `reports/data_dictionary.md` sau khi chạy pipeline.
+
+## EDA & Visualization — Member 4
+
+Phân tích giá rao bán căn hộ và mức lương quảng cáo Entry-level/Fresher theo mục 7.4 của tài liệu phân công. Sử dụng schema `dq-integration-v2`; không sửa dữ liệu hay policy preprocessing.
+
+### Chạy EDA
+
+Từ thư mục repository, với Python >=3.11 (đã kiểm thử trên Python 3.13.5):
+
+```bash
+python -m pip install -r requirements.txt
+jupyter execute --inplace --timeout=180 notebooks/housing_eda.ipynb notebooks/salary_eda.ipynb
+```
+
+Hoặc mở từng notebook trong Jupyter/VS Code và chọn Restart Kernel & Run All. Hai file clean và raw jobs đã có trong repository; không cần crawl lại hoặc chạy preprocessing chỉ để chạy EDA. Notebook tự xác định thư mục gốc, tạo thư mục biểu đồ và lưu PNG 220 dpi. Các notebook bàn giao đã có output thực thi.
+
+### Sản phẩm EDA
+
+```text
+notebooks/
+  housing_eda.ipynb
+  salary_eda.ipynb
+results/figures/
+  housing_price_distribution.png
+  housing_district_prices.png
+  housing_area_rooms.png
+  housing_price_segments.png
+  housing_feature_analysis.png
+  salary_sample_coverage.png
+  salary_distribution.png
+  salary_occupation_groups.png
+reports/eda_findings.md          # 8 insights, feature candidates, sample coverage
+```
+
+Housing dùng toàn bộ 11.424 tin accepted. Salary giới hạn tin xác định Hà Nội và khoảng yêu cầu kinh nghiệm giao với 0–12 tháng; tỷ lệ có nhãn lương được tính từ raw bằng parser của Member 3. Phân phối lương chính sử dụng 3.204 tin có hai cận VND/tháng dương. Chỉ một nguồn tuyển dụng (TopCV); `occupation_group` là nhóm nghề suy từ chức danh, không phải ngành doanh nghiệp. Không suy diễn lương thực nhận hoặc giá giao dịch.
+
+Khi cập nhật dữ liệu, chạy lại notebook và cập nhật `reports/eda_findings.md` theo kết quả mới. Báo cáo hiện tại ghi hash dữ liệu sử dụng và liên kết tới từng biểu đồ. Giữ các file audit QA của Member 3 ngoài Git.
