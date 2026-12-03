@@ -6,6 +6,8 @@ data/processed chứa clean (status=accepted). reports/audit chứa annotated (t
 
 Các trường *_raw lưu giá trị crawler trước khi chuẩn hóa. Những cột raw dạng text giữ bằng chứng gốc. Chi tiết chính sách và nguồn trong config/quality_policy.json và README.md.
 
+Phiên bản dữ liệu và hash bàn giao nằm trong data/processed/dataset_manifest.json. Schema không đổi khi chỉ thay version dữ liệu hoặc chính sách có cùng cột. Reports/audit và nhật ký QA có thể tái tạo từ raw, code, policy và config/qa_findings.json.
+
 ## Housing
 
 | Cột | Kiểu lưu | Ý nghĩa và quy tắc |
@@ -42,7 +44,7 @@ Các trường *_raw lưu giá trị crawler trước khi chuẩn hóa. Những 
 | detail_bedrooms_text | string nullable | Số phòng ngủ raw từ detail. |
 | detail_bathrooms_text | string nullable | Số phòng tắm raw từ detail. |
 | detail_text | string nullable | Mô tả dài raw trong sample detail; timestamp riêng chưa được cung cấp. |
-| quality_flags | string nullable | Danh sách cờ ngăn bằng ;, bao gồm cờ thông tin và reason cần xử lý; có thể chồng lấn. |
+| quality_flags | string nullable | Danh sách cờ ngăn bằng ;, gồm lý do review và thông tin. D1: title_*_mentioned/upstream_*_reclassified/qa_evidence_recorded là thông tin; reason_codes mới quyết định review housing. Các cờ có thể chồng lấn. |
 | input_row | integer nullable | Số dòng trong CSV input gồm header ở dòng 1; khóa đối soát một lần xuất. |
 | record_id | string nullable | Khóa lineage dataset:source:ID:input_row, duy nhất trong snapshot; không dùng làm ID thực thể lâu dài. |
 | source | string nullable | Nguồn dữ liệu; batdongsan.com.vn hoặc topcv, không phải nguồn được suy ra từ nội dung. |
@@ -64,8 +66,8 @@ Các trường *_raw lưu giá trị crawler trước khi chuẩn hóa. Những 
 | detail_provenance | string nullable | Tên phạm vi sample được cung cấp hoặc not_supplied; không giả tạo timestamp detail. |
 | bedrooms_basis | string nullable | listing_card, detail_sample hoặc missing; nguồn của số phòng ngủ. |
 | bathrooms_basis | string nullable | listing_card, detail_sample hoặc missing; nguồn của số phòng tắm. |
-| duplicate_group_id | string nullable | ID nhóm nghi cùng thực thể theo chữ/thuộc tính; chưa xác nhận trùng căn hoặc nhu cầu tuyển dụng. |
-| status | string nullable | Housing: accepted/review/excluded theo policy gốc. Salary v2: accepted nếu không ngoài Hà Nội và có nhãn lương; excluded chỉ vì hai điều kiện. Không phải chứng nhận sự thật. |
+| duplicate_group_id | string nullable | Housing D2: nhóm liên thông ID/URL và signature đủ title/địa điểm/diện tích, bedrooms bổ trợ. Dùng làm group chia tập cho M5, không làm feature hoặc ID căn vật lý. Ổn định khi raw/membership không đổi và độc lập thứ tự dòng; đổi membership có thể đổi ID. Salary: nhóm nghi lặp theo policy v2 cũ. |
+| status | string nullable | Housing: accepted/review/excluded theo D1 và D2; nghi trùng hoặc signature mâu thuẫn giữ review, chỉ exact duplicate được loại tự động. Salary v2: accepted nếu không ngoài Hà Nội và có nhãn lương; excluded chỉ vì hai điều kiện. Không phải chứng nhận sự thật. |
 | primary_reason | string nullable | Housing: reason chữ cái trong lớp hard/review. Salary: outside_hanoi ưu tiên, sau đó missing_salary_label; dùng đối soát không cộng trùng. |
 | reason_codes | string nullable | Tất cả lý do excluded/review ngăn bằng ;. Hard exclusion ưu tiên hơn review. |
 
@@ -119,8 +121,8 @@ Các trường *_raw lưu giá trị crawler trước khi chuẩn hóa. Những 
 | occupation_group | string nullable | Gợi ý nhóm nghề theo từ khóa chức danh; nhiều nhóm khớp hoặc không khớp thì unknown. |
 | occupation_basis | string nullable | title_keyword hoặc unresolved. Cần rà soát trước khi coi như nhãn chính thức. |
 | industry | string nullable | unknown: ngành doanh nghiệp không nằm trong dữ liệu đã thu; không dùng occupation_group thay thế. |
-| duplicate_group_id | string nullable | ID nhóm nghi cùng thực thể theo chữ/thuộc tính; chưa xác nhận trùng căn hoặc nhu cầu tuyển dụng. |
-| quality_flags | string nullable | Danh sách cờ ngăn bằng ;, bao gồm cờ thông tin và reason cần xử lý; có thể chồng lấn. |
-| status | string nullable | Housing: accepted/review/excluded theo policy gốc. Salary v2: accepted nếu không ngoài Hà Nội và có nhãn lương; excluded chỉ vì hai điều kiện. Không phải chứng nhận sự thật. |
+| duplicate_group_id | string nullable | Housing D2: nhóm liên thông ID/URL và signature đủ title/địa điểm/diện tích, bedrooms bổ trợ. Dùng làm group chia tập cho M5, không làm feature hoặc ID căn vật lý. Ổn định khi raw/membership không đổi và độc lập thứ tự dòng; đổi membership có thể đổi ID. Salary: nhóm nghi lặp theo policy v2 cũ. |
+| quality_flags | string nullable | Danh sách cờ ngăn bằng ;, gồm lý do review và thông tin. D1: title_*_mentioned/upstream_*_reclassified/qa_evidence_recorded là thông tin; reason_codes mới quyết định review housing. Các cờ có thể chồng lấn. |
+| status | string nullable | Housing: accepted/review/excluded theo D1 và D2; nghi trùng hoặc signature mâu thuẫn giữ review, chỉ exact duplicate được loại tự động. Salary v2: accepted nếu không ngoài Hà Nội và có nhãn lương; excluded chỉ vì hai điều kiện. Không phải chứng nhận sự thật. |
 | primary_reason | string nullable | Housing: reason chữ cái trong lớp hard/review. Salary: outside_hanoi ưu tiên, sau đó missing_salary_label; dùng đối soát không cộng trùng. |
 | reason_codes | string nullable | Tất cả lý do excluded/review ngăn bằng ;. Hard exclusion ưu tiên hơn review. |

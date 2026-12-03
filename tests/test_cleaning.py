@@ -33,6 +33,47 @@ def job(identifier='1', **changes):
 
 
 class HousingCleaningTests(unittest.TestCase):
+    def test_d1_upstream_multi_unit_warning_requires_corroborated_total_to_clear(self):
+        raw = [housing(title='Bán căn giá 5 tỷ, giảm 500 triệu', quality_flags='possible_multi_unit')]
+        row = clean_housing.clean(raw, [], policy(), list(raw[0]))[0][0]
+        self.assertEqual(row['status'], 'accepted')
+        self.assertIn('upstream_possible_multi_unit_reclassified', row['quality_flags'])
+        self.assertEqual(row['quality_flags_raw'], 'possible_multi_unit')
+        for title in ['Giảm 500 triệu cho căn hộ', 'Quỹ căn giá 5 tỷ, giảm 500 triệu',
+                      'Bán căn giá 6 tỷ, giảm 500 triệu']:
+            raw[0]['title'] = title
+            row = clean_housing.clean(raw, [], policy(), list(raw[0]))[0][0]
+            self.assertEqual(row['status'], 'review')
+            self.assertIn('possible_multi_unit', row['reason_codes'])
+
+    def test_d1_starting_ambiguous_and_prepayment_offers_are_not_accepted(self):
+        for title in ['Giá chỉ từ 58tr/m2', 'Giá từ 7xtr/m2', 'Giá chỉ từ 6,x tỷ',
+                      'Giá 6,x tỷ', 'Chỉ cần trả trước 1 tỷ có căn hộ']:
+            with self.subTest(title=title):
+                raw = [housing(title=title)]
+                row = clean_housing.clean(raw, [], policy(), list(raw[0]))[0][0]
+                self.assertEqual(row['status'], 'review')
+                self.assertEqual(row['price_vnd'], 5_000_000_000)
+
+    def test_d1_auxiliary_unit_price_is_still_checked_for_consistency(self):
+        raw = [housing(title='Giá 5 tỷ, đơn giá 80 triệu/m2', quality_flags='possible_multi_unit')]
+        row = clean_housing.clean(raw, [], policy(), list(raw[0]))[0][0]
+        self.assertEqual(row['status'], 'review')
+        self.assertIn('title_card_unit_price_mismatch', row['reason_codes'])
+
+    def test_d1_provisional_qa_can_hold_but_never_replace_snapshot_values(self):
+        raw = [housing()]
+        frozen = copy.deepcopy(raw)
+        findings = {'1': [{'action': 'hold', 'reason': 'qa_sale_price_unconfirmed'},
+                          {'action': 'annotate', 'reason': 'qa_temporal_update_observed'}]}
+        row = clean_housing.clean(raw, [], policy(), list(raw[0]), findings)[0][0]
+        self.assertEqual(row['status'], 'review')
+        self.assertIn('qa_sale_price_unconfirmed', row['reason_codes'])
+        self.assertIn('qa_temporal_update_observed', row['quality_flags'])
+        self.assertEqual(row['price_vnd'], 5_000_000_000)
+        self.assertEqual(row['area_m2'], 100)
+        self.assertEqual(raw, frozen)
+
     def test_detail_join_is_one_to_one_and_only_fills_missing_rooms(self):
         raw = [housing(bedrooms_text='')]
         frozen = copy.deepcopy(raw)
@@ -99,6 +140,16 @@ class HousingCleaningTests(unittest.TestCase):
 
 
 class SalaryCleaningTests(unittest.TestCase):
+    def test_d1_salary_source_finding_is_a_warning_not_a_third_filter(self):
+        raw = [job(experience='3 năm')]
+        findings = {'1': [{'action': 'hold', 'reason': 'qa_salary_component_unconfirmed'}]}
+        row = clean_salary.clean(raw, policy(), list(raw[0]), findings)[0][0]
+        self.assertEqual(row['status'], 'accepted')
+        self.assertTrue(row['needs_review'])
+        self.assertIn('qa_salary_component_unconfirmed', row['review_flags'])
+        self.assertEqual(row['salary_tax_basis'], 'unknown')
+        self.assertTrue(all(row[k] == raw[0][k] for k in raw[0]))
+
     def run_rows(self, *rows, config=None):
         return clean_salary.clean(list(rows), config or policy(), list(rows[0]))[0]
 

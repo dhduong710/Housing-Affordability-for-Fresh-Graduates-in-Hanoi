@@ -2,17 +2,24 @@
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 from . import clean_housing, clean_salary
 from .common import ROOT, read_csv, sha256, write_csv, write_json
-from .reporting import markdown, qa_queue
+from .reporting import handoff_markdown, markdown, qa_queue, quality_tables
 from .schema import dictionary
+from .qa_findings import load_findings
 from .validate_data import validate
+from .release import MANIFEST_NAME, build_manifest, check_frozen_inputs, verify_manifest
 
 
 def load_policy(path):
     value = json.loads(Path(path).read_text(encoding='utf-8'))
+    if not re.fullmatch(r'[a-z0-9][a-z0-9._-]*', value.get('dataset_version', '')):
+        raise ValueError('A stable dataset_version is required')
+    if value.get('housing_duplicate_grouping', 'housing-connected-v1') != 'housing-connected-v1':
+        raise ValueError('Unsupported housing duplicate-group policy')
     if value['experience_match'] != 'nonempty_intersection' or value['experience_limit_months'] != 12:
         raise ValueError('Initial-year annotation uses intersection with 0-12 months; it does not filter salary rows')
     if value.get('salary_selection') != 'exclude_known_outside_hanoi_or_missing_salary_label':
@@ -59,8 +66,16 @@ def run(input_dir=ROOT / 'data/raw', output_dir=ROOT / 'data/processed', report_
         columns, records = observed[item['path']]
         if 'rows' in item and item['rows'] != len(records) or 'columns' in item and item['columns'] != columns:
             raise ValueError('Manifest row count/header mismatch: ' + item['path'])
-    housing, housing_columns, housing_report = clean_housing.clean(raw_housing, details, policy, hc)
-    salary, salary_columns, salary_report = clean_salary.clean(raw_salary, policy, sc)
+    findings_path = None
+    if policy.get('qa_findings_file'):
+        findings_path = (Path(policy_path).resolve().parent / policy['qa_findings_file']).resolve()
+    findings, findings_report = load_findings(findings_path, hashes, {
+        'housing': {r['listing_id'] for r in raw_housing}, 'salary': {r['job_id'] for r in raw_salary}})
+    code_hashes = {p.name: sha256(p) for p in sorted(Path(__file__).parent.glob('*.py'))}
+    check_frozen_inputs(output_dir, policy['dataset_version'], hashes, sha256(manifest_path),
+                        sha256(policy_path), code_hashes, findings_report['sha256'])
+    housing, housing_columns, housing_report = clean_housing.clean(raw_housing, details, policy, hc, findings['housing'])
+    salary, salary_columns, salary_report = clean_salary.clean(raw_salary, policy, sc, findings['salary'])
     if len(salary) != len(raw_salary) or any(any(row[k] != original[k] for k in sc) for row, original in zip(salary, raw_salary)):
         raise ValueError('Salary raw columns or row order were changed during annotation')
     files, audit_files = [], []
@@ -73,25 +88,44 @@ def run(input_dir=ROOT / 'data/raw', output_dir=ROOT / 'data/processed', report_
             write_csv(destination / filename, subset, columns)
             (files if suffix == 'clean' else audit_files).append(filename)
     qa = qa_queue(housing, salary, policy, report_dir)
-    report = {'schema_version': policy['schema_version'], 'policy': policy,
+    report = {'schema_version': policy['schema_version'], 'rules_version': policy.get('rules_version'), 'policy': policy,
               'input_sha256': hashes, 'input_manifest_sha256': sha256(manifest_path),
-              'rules_sha256': {p.name: sha256(p) for p in sorted(Path(__file__).parent.glob('*.py'))},
+              'rules_sha256': code_hashes,
               'policy_sha256': sha256(policy_path),
               'output_sha256': {filename: sha256(output_dir / filename) for filename in files},
               'audit_sha256': {filename: sha256(audit_dir / filename) for filename in audit_files},
               'housing': housing_report, 'salary': salary_report, 'manual_qa': qa,
+              'qa_findings': findings_report,
               'schema_columns': {'housing': housing_columns, 'salary': salary_columns},
               'unavailable_sources': manifest['unavailable_sources']}
-    validation = validate(output_dir, {'housing': len(raw_housing), 'salary': len(raw_salary)}, report, audit_dir)
+    validation = validate(output_dir, {'housing': len(raw_housing), 'salary': len(raw_salary)}, report, audit_dir, check_release=False)
     report['validation'] = validation
     if not validation['passed']:
         raise ValueError('Output validation failed: ' + '; '.join(validation['errors'][:20]))
     for name, expected_hash in hashes.items():
         if sha256(input_dir / name) != expected_hash:
             raise ValueError('Input changed during pipeline execution: ' + name)
+    if findings_path is not None and sha256(findings_path) != findings_report['sha256']:
+        raise ValueError('QA findings changed during pipeline execution')
+    dictionary_text = dictionary(housing_columns, salary_columns)
+    (report_dir / 'data_dictionary.md').write_bytes(dictionary_text.encode('utf-8'))
+    report['supporting_report_sha256'] = quality_tables(report, housing, salary, report_dir)
+    write_json(output_dir / MANIFEST_NAME, build_manifest(report, dictionary_text))
+    report['release_manifest_sha256'] = sha256(output_dir / MANIFEST_NAME)
+    (report_dir / 'handoff.md').write_bytes(handoff_markdown(report).encode('utf-8'))
+    report['supporting_report_sha256']['handoff.md'] = sha256(report_dir / 'handoff.md')
+    release_errors = verify_manifest(output_dir, report_dir, report, input_dir, policy_path)
+    if release_errors:
+        raise ValueError('Release validation failed: ' + '; '.join(release_errors))
+    report['validation']['release_manifest_validated'] = True
+    if output_dir == (ROOT / 'data/processed').resolve() and input_dir == (ROOT / 'data/raw').resolve():
+        # Only the normal repository run synchronizes the tracked root dictionary.
+        # Fixture/alternative output runs cannot modify repository documentation.
+        temporary = ROOT / 'data_dictionary.md.tmp'
+        temporary.write_bytes(dictionary_text.encode('utf-8'))
+        temporary.replace(ROOT / 'data_dictionary.md')
     write_json(report_dir / 'quality_report.json', report)
     (report_dir / 'data_quality.md').write_bytes(markdown(report).encode('utf-8'))
-    (report_dir / 'data_dictionary.md').write_bytes(dictionary(housing_columns, salary_columns).encode('utf-8'))
     return report
 
 

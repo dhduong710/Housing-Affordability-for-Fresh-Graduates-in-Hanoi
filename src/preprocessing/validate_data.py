@@ -2,12 +2,82 @@
 
 import argparse
 import json
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 
-from .common import ROOT, decimal, read_csv, sha256
+from .common import ROOT, decimal, read_csv, sha256, signature_value
+from .release import verify_manifest
+
+
+def check_housing_split_groups(rows):
+    """Validate the M3/M5 contract on exported records, without assigning groups."""
+    errors, identities, urls, blocks, groups = [], defaultdict(set), defaultdict(set), defaultdict(list), defaultdict(list)
+    for row in rows:
+        group = row.get('duplicate_group_id', '')
+        if not group:
+            errors.append('housing: missing split group ID')
+        if row.get('listing_id'):
+            identities[(row['source'], row['listing_id'])].add(group)
+        if row.get('canonical_url'):
+            urls[row['canonical_url']].add(group)
+        key = tuple(signature_value(row, f) for f in ['title', 'district_normalized', 'ward_normalized', 'area_m2'])
+        if all(key):
+            blocks[key].append(row)
+        groups[group].append(row)
+    if any(len(v) > 1 for v in identities.values()):
+        errors.append('housing: source identity split across groups')
+    if any(len(v) > 1 for v in urls.values()):
+        errors.append('housing: canonical URL split across groups')
+    ambiguous_keys = set()
+    for key, block in blocks.items():
+        known = {signature_value(r, 'bedrooms') for r in block if signature_value(r, 'bedrooms')}
+        if len(known) <= 1:
+            if len({r['duplicate_group_id'] for r in block}) > 1:
+                errors.append('housing: compatible duplicate signature split across groups')
+        else:
+            ambiguous_keys.add(key)
+            cohorts = defaultdict(set)
+            for row in block:
+                cohorts[signature_value(row, 'bedrooms')].add(row['duplicate_group_id'])
+                if row['status'] == 'accepted' or 'duplicate_signature_ambiguous' not in row['reason_codes'].split(';'):
+                    errors.append('housing: ambiguous duplicate signature not held')
+            if any(len(v) > 1 for v in cohorts.values()):
+                errors.append('housing: compatible room cohort split across groups')
+    for members in groups.values():
+        if len({(r['source'], r['listing_id']) for r in members}) > 1:
+            if any(r['status'] == 'accepted' or 'suspected_same_entity' not in r['reason_codes'].split(';') for r in members):
+                errors.append('housing: suspected entity group not held')
+        # Every claimed group must be connected by permitted evidence. This also
+        # rejects accidentally assigning a single group to unrelated review rows.
+        if len(members) > 1:
+            buckets, row_keys = defaultdict(set), []
+            for i, row in enumerate(members):
+                keys = []
+                if row.get('listing_id'):
+                    keys.append(('id', row['source'], row['listing_id']))
+                if row.get('canonical_url'):
+                    keys.append(('url', row['canonical_url']))
+                core = tuple(signature_value(row, f) for f in ['title', 'district_normalized', 'ward_normalized', 'area_m2'])
+                if all(core):
+                    keys.append(('signature',) + core + ((signature_value(row, 'bedrooms'),) if core in ambiguous_keys else ()))
+                row_keys.append(keys)
+                for key in keys:
+                    buckets[key].add(i)
+            pending, visited, used_keys = [0], set(), set()
+            while pending:
+                i = pending.pop()
+                if i in visited:
+                    continue
+                visited.add(i)
+                for key in row_keys[i]:
+                    if key not in used_keys:
+                        used_keys.add(key)
+                        pending.extend(buckets[key] - visited)
+            if len(visited) != len(members):
+                errors.append('housing: unrelated records merged into one split group')
+    return errors
 
 
 def check_dataset(name, all_rows, clean_rows, withheld, expected_count):
@@ -87,10 +157,11 @@ def check_dataset(name, all_rows, clean_rows, withheld, expected_count):
     if name == 'housing':
         require(len(ids) == len(set(ids)), 'duplicate accepted ID')
         require(len(urls) == len(set(urls)), 'duplicate accepted URL')
+        errors.extend(check_housing_split_groups(all_rows))
     return errors
 
 
-def validate(output_dir, raw_counts, report=None, audit_dir=None):
+def validate(output_dir, raw_counts, report=None, audit_dir=None, check_release=True, input_dir=None, policy_path=None):
     output_dir = Path(output_dir)
     audit_dir = Path(audit_dir) if audit_dir is not None else ROOT / 'reports/audit'
     errors, counts = [], {}
@@ -104,10 +175,31 @@ def validate(output_dir, raw_counts, report=None, audit_dir=None):
         if report is not None and all_columns != report.get('schema_columns', {}).get(dataset_name, all_columns):
             errors.append(dataset_name + ': schema differs from report')
         errors.extend(check_dataset(dataset_name, all_rows, clean_rows, withheld, raw_counts[dataset_name]))
+        if report is not None:
+            key = 'listing_id' if name == 'housing' else 'job_id'
+            for finding in report.get('qa_findings', {}).get('applied', []):
+                if finding['dataset'] != dataset_name:
+                    continue
+                matches = [r for r in all_rows if r[key] == finding['source_id']]
+                if not matches:
+                    errors.append(dataset_name + ': applied QA finding has no serialized record')
+                for row in matches:
+                    if not {'qa_evidence_recorded', finding['reason']} <= set(row['quality_flags'].split(';')):
+                        errors.append(dataset_name + ': QA evidence/annotation missing from serialized record')
+                    if finding['action'] == 'hold':
+                        reasons = row['reason_codes'] if name == 'housing' else row['review_flags']
+                        if finding['reason'] not in reasons.split(';') or name == 'housing' and row['status'] == 'accepted':
+                            errors.append(dataset_name + ': QA hold not enforced')
         counts[dataset_name] = dict(Counter(r['status'] for r in all_rows))
         if report is not None:
             if counts[dataset_name] != report[dataset_name]['status_counts']:
                 errors.append(dataset_name + ': status counts differ from report')
+            if name == 'housing' and 'split_group_count' in report['housing']['duplicates']:
+                observed = Counter(r['duplicate_group_id'] for r in all_rows)
+                if len(observed) != report['housing']['duplicates']['split_group_count']:
+                    errors.append('housing: split group count differs from report')
+                if max(observed.values(), default=0) != report['housing']['duplicates']['max_split_group_rows']:
+                    errors.append('housing: split group size differs from report')
     if report is not None:
         for filename, expected in report['output_sha256'].items():
             if sha256(output_dir / filename) != expected:
@@ -115,6 +207,8 @@ def validate(output_dir, raw_counts, report=None, audit_dir=None):
         for filename, expected in report['audit_sha256'].items():
             if sha256(audit_dir / filename) != expected:
                 errors.append('Audit hash mismatch: ' + filename)
+        if check_release:
+            errors.extend(verify_manifest(output_dir, audit_dir.parent, report, input_dir, policy_path))
     return {'passed': not errors, 'errors': errors, 'status_counts': counts,
             'scope': 'Serialized schema, lineage, partition, numeric and accounting checks; no live-source factual certification.'}
 
@@ -124,10 +218,20 @@ def main():
     parser.add_argument('--output-dir', type=Path, default=ROOT / 'data/processed')
     parser.add_argument('--report', type=Path, default=ROOT / 'reports/quality_report.json')
     parser.add_argument('--audit-dir', type=Path, help='Default: audit/ beside the quality report')
+    parser.add_argument('--input-dir', type=Path, default=ROOT / 'data/raw')
+    parser.add_argument('--policy', type=Path, default=ROOT / 'config/quality_policy.json')
     args = parser.parse_args()
-    report = json.loads(args.report.read_text(encoding='utf-8'))
-    result = validate(args.output_dir, {'housing': report['housing']['before']['rows'], 'salary': report['salary']['before']['rows']}, report,
-                      args.audit_dir or args.report.parent / 'audit')
+    try:
+        report = json.loads(args.report.read_text(encoding='utf-8'))
+        result = validate(args.output_dir, {'housing': report['housing']['before']['rows'], 'salary': report['salary']['before']['rows']}, report,
+                          args.audit_dir or args.report.parent / 'audit', input_dir=args.input_dir, policy_path=args.policy)
+        if args.output_dir.resolve() == (ROOT / 'data/processed').resolve():
+            generated = args.report.parent / 'data_dictionary.md'
+            if not (ROOT / 'data_dictionary.md').is_file() or (ROOT / 'data_dictionary.md').read_bytes() != generated.read_bytes():
+                result['errors'].append('release: root dictionary differs from generated dictionary')
+                result['passed'] = False
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        result = {'passed': False, 'errors': [str(exc)]}
     print(json.dumps(result, ensure_ascii=False))
     return 0 if result['passed'] else 1
 

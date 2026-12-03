@@ -7,9 +7,10 @@ import re
 from collections import Counter
 from decimal import Decimal
 
-from .common import (canonical_url, dataset_report, duplicates, finalize, fold,
+from .common import (canonical_url, coverage, dataset_report, duplicates, finalize, fold,
                      posted_date, text, utc_timestamp)
 from .parsers import has_salary_label, occupation, parse_experience, parse_location, parse_salary, salary_metadata
+from .qa_findings import apply_findings
 
 REQUIRED = ['job_id', 'source', 'source_url', 'collected_at', 'job_title', 'company',
             'location', 'experience', 'salary_text', 'posted_text']
@@ -25,7 +26,7 @@ ADDED = ['input_row', 'record_id', 'canonical_url', 'collected_at_utc', 'posted_
          'quality_flags', 'status', 'primary_reason', 'reason_codes']
 
 
-def clean(rows, policy, raw_columns):
+def clean(rows, policy, raw_columns, qa_findings=None):
     result = []
     for index, original in enumerate(rows, 2):
         row = dict(original)  # Preserve all ten raw job columns byte-for-value in processed CSV.
@@ -105,6 +106,7 @@ def clean(rows, policy, raw_columns):
             flags.add('salary_interval_open_or_missing')
         if row['posted_date'] is None:
             flags.add('posted_date_unresolved')
+        apply_findings((qa_findings or {}).get(original['job_id'], []), flags, review)
         row.update(flags=flags, hard=hard, review=review)
         result.append(row)
     duplicate_summary = duplicates(result, 'job_id', ['job_title', 'company', 'location_normalized', 'experience', 'salary_text'], 'jobs_')
@@ -124,6 +126,9 @@ def clean(rows, policy, raw_columns):
             row['primary_reason'] = 'outside_hanoi'
     columns = list(dict.fromkeys(raw_columns + ADDED))
     report = dataset_report(rows, result, raw_columns, columns, 'source', duplicate_summary)
+    report['coverage_by_location'] = coverage([
+        dict(r, location_scope='confirmed_hanoi' if r['is_hanoi'] is True else
+             'known_outside_hanoi' if r['is_hanoi'] is False else 'unknown_location') for r in result], 'location_scope')
     report['eligibility'] = {name: {str(value).lower() if value is not None else 'unknown': sum(r[name] is value for r in result)
                                    for value in (True, False, None)} for name in ['is_hanoi', 'is_entry_level', 'has_salary_label', 'is_eligible']}
     report['selection_funnel'] = {

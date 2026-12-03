@@ -13,11 +13,6 @@ data/requests_experiment/
 data/detail_sample/
 data/detail_full/
 data/raw/20*/
-.venv/
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.env
 
 /docs/
 AGENTS.md

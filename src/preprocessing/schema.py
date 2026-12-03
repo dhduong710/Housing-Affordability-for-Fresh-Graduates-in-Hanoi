@@ -86,9 +86,9 @@ DESCRIPTIONS = {
     'occupation_group': 'Gợi ý nhóm nghề theo từ khóa chức danh; nhiều nhóm khớp hoặc không khớp thì unknown.',
     'occupation_basis': 'title_keyword hoặc unresolved. Cần rà soát trước khi coi như nhãn chính thức.',
     'industry': 'unknown: ngành doanh nghiệp không nằm trong dữ liệu đã thu; không dùng occupation_group thay thế.',
-    'duplicate_group_id': 'ID nhóm nghi cùng thực thể theo chữ/thuộc tính; chưa xác nhận trùng căn hoặc nhu cầu tuyển dụng.',
-    'quality_flags': 'Danh sách cờ ngăn bằng ;, bao gồm cờ thông tin và reason cần xử lý; có thể chồng lấn.',
-    'status': 'Housing: accepted/review/excluded theo policy gốc. Salary v2: accepted nếu không ngoài Hà Nội và có nhãn lương; excluded chỉ vì hai điều kiện. Không phải chứng nhận sự thật.',
+    'duplicate_group_id': 'Housing D2: nhóm liên thông ID/URL và signature đủ title/địa điểm/diện tích, bedrooms bổ trợ. Dùng làm group chia tập cho M5, không làm feature hoặc ID căn vật lý. Ổn định khi raw/membership không đổi và độc lập thứ tự dòng; đổi membership có thể đổi ID. Salary: nhóm nghi lặp theo policy v2 cũ.',
+    'quality_flags': 'Danh sách cờ ngăn bằng ;, gồm lý do review và thông tin. D1: title_*_mentioned/upstream_*_reclassified/qa_evidence_recorded là thông tin; reason_codes mới quyết định review housing. Các cờ có thể chồng lấn.',
+    'status': 'Housing: accepted/review/excluded theo D1 và D2; nghi trùng hoặc signature mâu thuẫn giữ review, chỉ exact duplicate được loại tự động. Salary v2: accepted nếu không ngoài Hà Nội và có nhãn lương; excluded chỉ vì hai điều kiện. Không phải chứng nhận sự thật.',
     'primary_reason': 'Housing: reason chữ cái trong lớp hard/review. Salary: outside_hanoi ưu tiên, sau đó missing_salary_label; dùng đối soát không cộng trùng.',
     'reason_codes': 'Tất cả lý do excluded/review ngăn bằng ;. Hard exclusion ưu tiên hơn review.',
 }
@@ -104,7 +104,8 @@ BOOLEAN = {'detail_available', 'is_hanoi', 'is_multi_location', 'is_entry_level'
 def dictionary(housing_columns, salary_columns):
     lines = ['# Data dictionary', '', 'Schema: dq-integration-v2. CSV UTF-8 BOM, LF; ô trống = chưa biết/không có, không phải 0. ID là chuỗi. Boolean là true/false/trống. Decimal xuất không qua float.', '',
              'data/processed chứa clean (status=accepted). reports/audit chứa annotated (toàn bộ dòng) và withheld (review/excluded), cùng schema; audit không push Git. Raw nằm riêng và không bị ghi đè.', '',
-             'Các trường *_raw lưu giá trị crawler trước khi chuẩn hóa. Những cột raw dạng text giữ bằng chứng gốc. Chi tiết chính sách và nguồn trong config/quality_policy.json và README.md.', '']
+             'Các trường *_raw lưu giá trị crawler trước khi chuẩn hóa. Những cột raw dạng text giữ bằng chứng gốc. Chi tiết chính sách và nguồn trong config/quality_policy.json và README.md.', '',
+             'Phiên bản dữ liệu và hash bàn giao nằm trong data/processed/dataset_manifest.json. Schema không đổi khi chỉ thay version dữ liệu hoặc chính sách có cùng cột. Reports/audit và nhật ký QA có thể tái tạo từ raw, code, policy và config/qa_findings.json.', '']
     for dataset, columns in [('Housing', housing_columns), ('Salary', salary_columns)]:
         lines += ['## ' + dataset, '', '| Cột | Kiểu lưu | Ý nghĩa và quy tắc |', '|---|---|---|']
         for key in columns:
