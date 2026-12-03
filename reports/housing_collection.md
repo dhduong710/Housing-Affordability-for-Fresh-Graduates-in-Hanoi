@@ -2,7 +2,7 @@
 
 ## Phạm vi và nguồn
 
-Nguồn: [Batdongsan.com.vn — căn hộ chung cư bán tại Hà Nội](https://batdongsan.com.vn/ban-can-ho-chung-cu-ha-noi). Đây là **giá chào bán trong tin đăng**, không phải giá giao dịch. Một căn hộ ngoài đời có thể xuất hiện trong nhiều tin với ID khác nhau.
+Nguồn thu là [danh mục bán căn hộ chung cư tại Hà Nội trên Batdongsan.com.vn](https://batdongsan.com.vn/ban-can-ho-chung-cu-ha-noi). Dữ liệu phản ánh giá chào bán trên một nền tảng tại một đợt thu thập. Nhiều tin có thể cùng rao một căn hộ. Phạm vi phân tích phụ thuộc vào cách trang nguồn phân loại tin, mức độ người bán sử dụng nền tảng và việc họ có công khai giá.
 
 ## Dữ liệu đã thu
 
@@ -11,60 +11,65 @@ Nguồn: [Batdongsan.com.vn — căn hộ chung cư bán tại Hà Nội](https:
 | `data/housing_listings_raw.csv` | 15.723 tin không trùng `listing_id`, thu từ 793 trang danh sách |
 | `data/housing_details_sample.csv` | 46 tin mẫu từ 2 trang đầu, đã bổ sung dữ liệu trang chi tiết |
 
-Lượt crawl chính: `20261104T095731409845Z`, hoàn tất 793/793 trang trong 7.437,844 giây (khoảng 2 giờ 4 phút), 23.770 thẻ tin, 0 lỗi trong log. Trong lúc chạy, crawler lưu snapshot JSONL từng trang để tiếp tục khi gián đoạn. Sau khi kiểm tra kết quả, các snapshot và log trung gian của lượt này đã được dọn; hai CSV trên là dữ liệu còn giữ. Muốn thu lại dữ liệu cần bắt đầu một lượt crawl mới.
+Lượt crawl chính `20261104T095731409845Z` diễn ra ngày **04/11/2026**. Dấu thời gian trên các dòng trải từ 09:57:40 đến 12:01:28 UTC, khoảng 16:57 đến 19:01 giờ Hà Nội. Báo cáo lượt chạy trước đó ghi nhận 793/793 trang, 23.770 thẻ, 15.723 ID duy nhất và thời gian chạy khoảng 2 giờ 4 phút.
+
+Hai CSV là bản lưu để tái lập các bước làm sạch, phân tích và mô hình hóa. [Manifest dữ liệu](../data/housing_snapshot_manifest.json) lưu nguồn, phạm vi, ngày thu, số dòng và SHA-256. Checkpoint JSONL từng trang và log trung gian của lượt cũ đã được dọn, nên dữ liệu hiện có không đủ để chạy lại parser trên từng trang cũ hoặc tiếp tục lượt crawl đó. Một lượt thu mới phản ánh nội dung và thứ tự tin ở thời điểm chạy mới.
+
+| Bản lưu | SHA-256 |
+| --- | --- |
+| `housing_listings_raw.csv` | `978a53b42ac52dbb244ecbab60ba0f1124399cf11212c9f4d0b818ceeef23826` |
+| `housing_details_sample.csv` | `a096d124efe6a670c41cc40a1642317430dc6643b94f1089ea6ac1cc8ed5f6e3` |
+
+Kiểm tra SHA-256 với PowerShell bằng `Get-FileHash -Algorithm SHA256 -LiteralPath data/housing_listings_raw.csv, data/housing_details_sample.csv`.
 
 ## Cách thu thập và chạy lại
 
-Crawler chính là `src/collection/housing_requests_crawler.py`. Nó kiểm tra `robots.txt`, giữ một `requests.Session`, nghỉ mặc định 8 giây giữa các request, thử lại lỗi tạm thời, lưu từng trang, lọc trùng theo `listing_id`, và xuất CSV/JSONL cùng báo cáo chất lượng. `src/collection/housing_playwright_crawler.py` dùng Playwright là phương án dự phòng. Parser, schema và các hàm lưu dữ liệu nằm trong `src/collection/housing_common.py`; cả hai crawler dùng chung phần này và ghi thời gian chạy vào `collection_log.json`.
+Chạy lệnh trong PowerShell tại thư mục gốc của repo. Crawler chính là [crawler Requests](../src/collection/housing_requests_crawler.py), dùng thư viện trong [requirements-requests.txt](../requirements-requests.txt). [Crawler Playwright](../src/collection/housing_playwright_crawler.py) có thể dùng khi cần kiểm tra vấn đề hiển thị hoặc parser. Cả hai dùng chung [parser và schema](../src/collection/housing_common.py).
+
+[Cấu hình bàn giao](../config/housing_requests.json) được dựng lại từ code và báo cáo của lượt thu ngày 04/11. Crawler bắt đầu từ trang 1, tự đọc số trang, chờ tối thiểu 8 giây giữa các yêu cầu, đặt timeout 30 giây và mặc định chỉ thu thẻ trên danh sách (`detail_limit=0`). Log cấu hình nguyên bản của lượt thu đã được dọn cùng các checkpoint.
+
+### Chạy thử crawler danh sách
 
 ```powershell
 python -m pip install -r requirements-requests.txt
-python -B src/collection/housing_requests_crawler.py --all --max-pages 20
-python -B src/collection/housing_requests_crawler.py --resume 'data/raw/RUN_ID'
+python -B src/collection/housing_requests_crawler.py --config config/housing_requests.json --max-pages 2
 ```
 
-Thu một mẫu detail độc lập:
+Cấu hình tự đọc số trang từ bộ phân trang của website. `--max-pages 2` dừng sau tối đa hai trang mới và để lại checkpoint. Bỏ tham số này để thu toàn bộ danh sách. Các tham số ghi trực tiếp trên dòng lệnh sẽ ghi đè giá trị cùng tên trong JSON. Khi cần tiếp tục một lượt có checkpoint, thay `RUN_ID` bằng tên thư mục chương trình đã in ra. Crawler đọc cấu hình của lượt cũ từ log.
+
+```powershell
+python -B src/collection/housing_requests_crawler.py --resume 'data/raw/RUN_ID' --max-pages 20
+```
+
+Thư mục mặc định là `data/raw/<RUN_ID>/`. Các đầu ra gồm `housing_raw.csv`, `housing_raw.jsonl`, `collection_log.json`, `quality_report.md`, `manual_qa.csv` và checkpoint trong `pages/`. Log ghi tên và SHA-256 của file cấu hình khi có dùng JSON, cùng các tham số thực tế của mỗi lần chạy. Kết quả được lọc trùng theo `listing_id` trong một lượt. Tiếp tục từ checkpoint bỏ qua các trang đã lưu, nên cách này có thể bỏ sót tin mới chèn vào đầu danh sách trong thời gian gián đoạn.
+
+Crawler Requests mặc định chờ 8 giây giữa các yêu cầu, áp dụng thời gian chờ dài hơn nếu quy tắc cho tác nhân đang dùng yêu cầu, và đặt timeout 30 giây. Lỗi mạng hoặc một số lỗi máy chủ tạm thời được thử tối đa ba lần tính cả lần đầu. Crawler dừng khi gặp HTTP 401, 403, 429, trang xác minh hoặc đường dẫn bị chặn theo `robots.txt`.
+
+### Playwright và mẫu detail
+
+```powershell
+python -m pip install -r requirements.txt
+python -m playwright install chromium
+python -B src/collection/housing_playwright_crawler.py --pages 2
+```
+
+Để lấy một mẫu trang chi tiết bằng Requests sau khi cài `requirements-requests.txt`:
 
 ```powershell
 python -B src/collection/housing_requests_detail_sample.py --pages 2
 ```
 
-Lệnh detail cũng hỗ trợ `--input data/housing_listings_raw.csv` để chọn tin từ CSV đã có và `--resume data/detail_sample/RUN_ID` để tiếp tục một lượt mới đang dở. Kết quả được lưu sau từng tin. Lượt mẫu đã hoàn tất 46/46 tin trong 408,534 giây, không có lỗi: 46 tin có `project_name` và `detail_text`, 34 có thông tin nội thất, 39 có thông tin pháp lý, nhưng không tin nào có `floor_text` theo selector hiện tại. Có 1 cờ lệch giá và 1 cờ lệch diện tích giữa thẻ tin và detail cần xem lại.
+Lệnh detail cũng hỗ trợ `--input data/housing_listings_raw.csv` để chọn tin từ CSV đã có và `--resume data/detail_sample/RUN_ID` để tiếp tục một lượt mới đang dở. Kết quả được lưu sau từng tin vào thư mục `data/detail_sample/<RUN_ID>/` và tổng hợp trong `housing_detail_sample.csv`. Trong bản mẫu 46 tin đã lưu, 46 tin có `project_name` và `detail_text`, 34 có nội thất, 39 có thông tin pháp lý và 0 có `floor_text`. Có một cờ lệch giá và một cờ lệch diện tích giữa thẻ và detail.
 
-## Bước detail đầy đủ
+### Truy cập nguồn và kiểm tra lại
 
-Chương trình src/collection/housing_requests_detail_crawler.py bổ sung detail
-cho CSV 15.723 tin đã có, không crawl lại 793 trang danh sách. **Chưa chạy
-detail toàn bộ**, nên chưa có số liệu bao phủ detail của toàn bộ tập dữ liệu.
-Mẫu 46 tin từ hai trang đầu không đại diện cho toàn bộ tin đăng.
+Ngày **01/12/2026**, [robots.txt](https://batdongsan.com.vn/robots.txt) trả HTTP 200 và nhóm tác nhân mặc định cho phép danh mục căn hộ đang dùng. [Điều khoản thỏa thuận của Batdongsan.com.vn](https://trogiup.batdongsan.com.vn/docs/dieu-khoan-thoa-thuan) có quy định riêng về sao chép, sử dụng nội bộ và phân phối nội dung. Kết quả kiểm tra robots chỉ mô tả quyền truy cập kỹ thuật tại thời điểm kiểm tra. Xem điều khoản và xác minh quyền sử dụng trước khi thu thập lại hoặc công bố dữ liệu. Dừng khi nguồn yêu cầu xác minh hoặc chặn truy cập.
 
-Chạy thử 50 tin từ thư mục gốc repo sau khi cài requirements-requests.txt:
+Kiểm tra crawler offline bằng `python -B -m unittest discover -s tests -p 'test_housing*.py'`.
 
-~~~powershell
-python -B src/collection/housing_requests_detail_crawler.py --max-details 50
-~~~
+## Phạm vi dữ liệu cho mô hình và ứng dụng
 
-Lệnh tạo data/detail_full/RUN_ID/. Chạy tiếp cùng lượt:
-
-~~~powershell
-python -B src/collection/housing_requests_detail_crawler.py --resume data/detail_full/RUN_ID
-~~~
-
-Bỏ --max-details để thu đến hết. Mỗi request đợi ít nhất 8 giây hoặc lâu
-hơn nếu robots yêu cầu; riêng thời gian chờ 15.723 tin đã khoảng 35 giờ.
-Thời gian thực tế còn gồm phản hồi, retry và gián đoạn. Crawler chụp bản
-sao CSV đầu vào và SHA256, lưu từng detail thành JSON theo listing_id,
-xuất lại CSV hợp nhất sau mỗi 250 lần thử và khi dừng. Resume bỏ qua tin đã
-lấy thành công hoặc HTTP 404/410; các tin lỗi khác được thử lại. HTTP
-403/429 hoặc robots không cho phép sẽ dừng để kiểm tra.
-
-CSV đầu ra là data/detail_full/RUN_ID/housing_details_raw.csv, kèm
-quality_report.json và collection_log.json. Mọi dòng danh sách được giữ lại,
-kể cả trang detail mất hoặc lỗi; file raw ban đầu không bị sửa. Thư mục
-run được Git bỏ qua vì chứa hàng nghìn checkpoint và file trung gian.
-Sau khi crawl thật, báo cáo này sẽ được cập nhật bằng số tin detail lấy
-được, số tin lỗi/mất trang và tỷ lệ thiếu của các cột detail để cả nhóm
-hiểu chính xác bộ dữ liệu thu được.
+Bộ bàn giao gồm dữ liệu từ một nền tảng trong một đợt thu và mẫu chi tiết 46 tin từ hai trang đầu. Mô hình và ứng dụng chỉ dùng các cột có đủ độ phủ trong bộ dữ liệu chính làm đầu vào bắt buộc. Tên dự án (`project_name`), nội thất (`furniture_text`) và tầng (`floor_text`) đều trống trong bộ chính. Mẫu chi tiết minh họa mức độ có dữ liệu của các trường này.
 
 ## Giải thích các cột
 
@@ -109,20 +114,6 @@ không hiển thị hoặc parser chưa lấy được, không có nghĩa bằng
 | detail_text | Mô tả dài của tin | Trang detail |
 | quality_flags | Các cờ nhắc xem lại, ngăn bằng dấu chấm phẩy | Crawler |
 
-CSV detail đầy đủ bổ sung bốn cột theo dõi:
-
-| Cột | Ý nghĩa |
-| --- | --- |
-| detail_status | pending: chưa thử; ok: lấy được; not_found: HTTP 404/410; error: lỗi request hoặc parser |
-| detail_checked_at_utc | Thời điểm thử lấy detail gần nhất theo UTC |
-| detail_http_status | Mã HTTP khi xác định được |
-| detail_error | Nội dung lỗi, trống nếu thành công |
-
-Với một tin có detail_status=ok, từng trường detail vẫn có thể trống nếu
-trang không hiển thị thông tin đó. collected_at_utc và
-detail_checked_at_utc là **thời điểm crawler quan sát**, không phải ngày
-đăng tin; posted_date_text chưa được chuyển thành ngày chuẩn.
-
 quality_flags chỉ đánh dấu để xem xét, **không tự loại dòng**:
 
 | Cờ | Ý nghĩa |
@@ -151,8 +142,6 @@ mô phỏng được ghi rõ, không ghép tùy ý một tin nhà với một ti
 | Mô tả trên thẻ tin | 429 | 15.294 |
 | Tên dự án trong lượt crawl chính | 0 | 15.723 |
 
-Có 739 tin bị gắn cờ `possible_multi_unit`, 105 tin `starting_price` và 23 giá/m² cần xem lại. Sau khi tạm loại giá thiếu và ba nhóm cờ giá này, còn 13.024 ứng viên có giá; **đây chưa phải tập dữ liệu đã làm sạch**. Giá chào bán dạng số có trung vị 6,3 tỷ đồng, trải từ 115 triệu đến 240 tỷ đồng; giá trị cực trị cần kiểm tra trước khi mô hình hóa.
+Trong bộ raw, 739 tin có cờ `possible_multi_unit`, 105 tin có cờ `starting_price` và 23 tin có cờ `review_price_per_m2`. Giá chào bán dạng số có trung vị 6,3 tỷ đồng và nằm trong khoảng 115 triệu đến 240 tỷ đồng.
 
-793 snapshot liên tục, không có trang nào chỉ lặp toàn bộ ID cũ. 399 ID chung với lượt thử 20 trang khớp hoàn toàn ở giá, diện tích, quận/huyện và số phòng. Mô tả trên thẻ tin chỉ xuất hiện ở 22 trang đầu trong snapshot. Kiểm tra trang nguồn cho thấy các trang sau không có phần mô tả trên thẻ, nhưng trang chi tiết có mô tả. Nếu dự án cần mô tả và tên dự án cho nhiều tin hơn, cần một lượt bổ sung từ trang chi tiết.
-
-Lượt chạy chính đã tạo danh sách 50 mẫu QA nhưng chưa xác minh thủ công; file trung gian đó không được giữ sau khi dọn dữ liệu. Vì vậy các cờ giá và những ngoại lệ nêu trên chỉ là tín hiệu để xem xét khi làm sạch dữ liệu, chưa phải kết luận tin đúng hay sai. Với các lượt crawl mới, `--resume` bỏ qua các trang đã lưu nên có thể không bắt được tin mới xuất hiện ở đầu danh sách trong thời gian tạm dừng.
+`posted_date_text` có trên toàn bộ các dòng và thường là nhãn tương đối như “Đăng 1 tuần trước”. Khi phân tích thời gian, diễn giải nhãn này theo `collected_at_utc` của từng dòng.

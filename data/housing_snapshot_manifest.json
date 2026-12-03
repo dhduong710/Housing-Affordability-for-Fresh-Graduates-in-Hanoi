@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "historical_listings_run": "20261104T095731409845Z",
+  "source": "https://batdongsan.com.vn/ban-can-ho-chung-cu-ha-noi",
+  "scope": "Hanoi apartment sale listings",
+  "collection_date_local": "2026-11-04",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "historical_pages_reported": 793,
+  "historical_cards_reported": 23770,
+  "files": [
+    {
+      "path": "data/housing_listings_raw.csv",
+      "rows": 15723,
+      "sha256": "978a53b42ac52dbb244ecbab60ba0f1124399cf11212c9f4d0b818ceeef23826"
+    },
+    {
+      "path": "data/housing_details_sample.csv",
+      "rows": 46,
+      "sha256": "a096d124efe6a670c41cc40a1642317430dc6643b94f1089ea6ac1cc8ed5f6e3"
+    }
+  ],
+  "collection_config": "config/housing_requests.json",
+  "historical_run_log_retained": false,
+  "page_checkpoints_retained": false
+}

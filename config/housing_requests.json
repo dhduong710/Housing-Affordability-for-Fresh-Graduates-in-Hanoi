@@ -1,0 +1,8 @@
+{
+  "start_page": 1,
+  "all": true,
+  "delay": 8,
+  "timeout": 30,
+  "detail_limit": 0,
+  "output_root": "data/raw"
+}

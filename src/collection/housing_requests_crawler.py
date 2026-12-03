@@ -2,14 +2,16 @@
 
 Examples (run from repository root):
     python -B src/collection/housing_requests_crawler.py --pages 5
-    python -B src/collection/housing_requests_crawler.py --all --max-pages 20
+    python -B src/collection/housing_requests_crawler.py --config config/housing_requests.json --max-pages 2
     python -B src/collection/housing_requests_crawler.py --resume data/raw/RUN_ID
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import math
 import re
 import sys
 import time
@@ -175,6 +177,8 @@ def crawl(args: argparse.Namespace) -> tuple[Path, list, dict]:
             "active_elapsed_seconds": 0.0,
             "pages": [], "errors": [], "status": "running",
         }
+        if getattr(args, "config", None) is not None:
+            log["configuration"] = {"file": args.config.name, "sha256": args.config_sha256}
         listings, completed = {}, set()
 
     save_log(run_dir, log)
@@ -257,22 +261,61 @@ def crawl(args: argparse.Namespace) -> tuple[Path, list, dict]:
     return run_dir, list(listings.values()), log
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--start-page", type=int, default=1)
-    parser.add_argument("--pages", type=int, default=1)
-    parser.add_argument("--all", action="store_true", help="Discover and collect all pages")
+def read_config(path: Path) -> tuple[dict, str]:
+    raw = path.read_bytes()
+    values = json.loads(raw)
+    allowed_types = {
+        "start_page": (int,), "pages": (int,), "all": (bool,),
+        "max_pages": (int,), "delay": (int, float), "timeout": (int,),
+        "detail_limit": (int,), "output_root": (str,),
+    }
+    if not isinstance(values, dict):
+        raise ValueError("Crawler config must be a JSON object")
+    for key, value in values.items():
+        if key not in allowed_types:
+            raise ValueError(f"Unknown crawler config option: {key}")
+        if type(value) not in allowed_types[key]:
+            raise ValueError(f"Invalid type for crawler config option: {key}")
+    if "output_root" in values:
+        if not values["output_root"].strip():
+            raise ValueError("Crawler config option output_root cannot be empty")
+        values["output_root"] = Path(values["output_root"])
+    return values, hashlib.sha256(raw).hexdigest()
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__, argument_default=argparse.SUPPRESS)
+    parser.add_argument("--config", type=Path, help="Load a JSON configuration for a new run")
+    parser.add_argument("--start-page", type=int)
+    parser.add_argument("--pages", type=int)
+    parser.add_argument("--all", action=argparse.BooleanOptionalAction,
+                        help="Discover and collect all pages")
     parser.add_argument("--max-pages", type=int, help="Stop after N new pages; resume later")
     parser.add_argument("--resume", type=Path, help="Continue from an existing run directory")
     parser.add_argument("--delay", type=float, help="Minimum seconds between requests (default: 8)")
     parser.add_argument("--timeout", type=int, help="Request timeout in seconds (default: 30)")
     parser.add_argument("--detail-limit", type=int, help="Detail pages per listing page (default: 0)")
-    parser.add_argument("--output-root", type=Path, default=Path("data/raw"))
-    args = parser.parse_args()
+    parser.add_argument("--output-root", type=Path)
+    overrides = vars(parser.parse_args(argv))
+    config_path = overrides.get("config")
+    config, config_sha256 = {}, None
+    if config_path is not None:
+        if "resume" in overrides:
+            parser.error("Use --resume without --config; the run log stores the original settings")
+        try:
+            config, config_sha256 = read_config(config_path)
+        except (OSError, ValueError) as exc:
+            parser.error(f"Could not load {config_path}: {exc}")
+    defaults = {
+        "config": None, "start_page": 1, "pages": 1, "all": False,
+        "max_pages": None, "resume": None, "delay": None, "timeout": None,
+        "detail_limit": None, "output_root": Path("data/raw"),
+    }
+    args = argparse.Namespace(**(defaults | config | overrides), config_sha256=config_sha256)
     if args.start_page < 1 or args.pages < 1 or (args.max_pages is not None and args.max_pages < 1):
         parser.error("start-page/pages/max-pages must be positive")
-    if args.delay is not None and args.delay < 2:
-        parser.error("--delay must be at least 2 seconds")
+    if args.delay is not None and (args.delay < 2 or not math.isfinite(args.delay)):
+        parser.error("--delay must be finite and at least 2 seconds")
     if args.timeout is not None and args.timeout < 1:
         parser.error("--timeout must be positive")
     if args.detail_limit is not None and args.detail_limit < 0:
@@ -281,6 +324,11 @@ def main() -> int:
         parser.error("--all starts at page 1")
     if args.resume and (args.all or args.start_page != 1 or args.pages != 1):
         parser.error("Use --resume without --all, --pages or --start-page")
+    return args
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
     invocation_started_at = now()
     invocation_started = time.monotonic()
     try:
@@ -301,6 +349,10 @@ def main() -> int:
         "started_at_utc": invocation_started_at,
         "finished_at_utc": log["finished_at_utc"],
         "elapsed_seconds": last_elapsed,
+        "max_pages": args.max_pages,
+        "delay_seconds": args.delay,
+        "timeout_seconds": args.timeout,
+        "detail_limit": args.detail_limit,
     })
     save_log(run_dir, log)
     print(f"Run status: {log['status']}; listings: {len(listings)}; output: {run_dir}")
