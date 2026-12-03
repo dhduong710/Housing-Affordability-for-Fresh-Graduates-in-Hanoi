@@ -1,3 +1,6 @@
-# Python >=3.11. Data Quality & Integration uses the standard library only.
+git# Python >=3.11. Data Quality & Integration uses the standard library only.
 # No crawler, EDA, ML, or dashboard dependencies are required for this module.
 
+beautifulsoup4>=4.12,<5
+playwright>=1.40,<2
+requests>=2.32,<3
