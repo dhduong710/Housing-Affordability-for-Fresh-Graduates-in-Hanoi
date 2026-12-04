@@ -58,16 +58,96 @@ def place_name(value):
     return re.sub(r'^(?:Q\.|H\.|P\.|X\.|Quận\s+|Huyện\s+|Phường\s+|Xã\s+)\s*', '', text(value), flags=re.I)
 
 
+TITLE_MONEY = re.compile(
+    r'(?<![\d.,])(?P<number>\d+(?:[.,](?:\d+|x+))*(?:x+)?)\s*'
+    r'(?P<unit>ty|trieu|tr)(?![a-z_])')
+MONEY_CONTEXTS = {
+    'down_payment': (r'tra truoc|von(?: ban dau| tu co)?|thanh toan dot dau|thanh toan truoc',
+                     r'chi|can|tu|khoang|hon|gan|tam|voi'),
+    'discount': (r'giam(?: gia)?|chiet khau|tiet kiem|cat lo|ha chao|tang|ck',
+                 r'sau|soc|cuc soc|toi|den|hon|gan|khoang|them|tiep|chao|ngay|gia'),
+    'rent': (r'cho thue|tien thue|thu nhap cho thue|dong tien',
+             r'duoc|dang|hien|la|dat|ve|toi|den|hon|gan|khoang|tam|chi|tu|co'),
+}
+
+
+def _title_money(title):
+    """Separate asking totals from other amounts; never infer a missing sale price."""
+    value, mentions = fold(title), []
+    for match in TITLE_MONEY.finditer(value):
+        token, unit = match['number'], match['unit']
+        prefix, suffix = value[max(0, match.start() - 65):match.start()], value[match.end():]
+        role = 'sale_total'
+        if re.match(r'\s*/\s*m(?:2|²)?(?!\w)', suffix):
+            role = 'unit_price'
+        elif re.match(r'\s*(?:/\s*(?:thang|nam)|moi thang|thang\b)', suffix):
+            role = 'rent'
+        else:
+            # The nearest explicit label wins; a label cannot cross another number.
+            contexts = [(m.start(), name) for name, (pattern, fillers) in MONEY_CONTEXTS.items()
+                        for m in re.finditer(r'\b(?:' + pattern + r')\b\s*(?:(?:' + fillers + r')\s*)*$', prefix)]
+            if contexts:
+                role = max(contexts)[1]
+        amounts = []
+        if 'x' not in token:
+            try:
+                amounts = [housing_number(token) * SCALE[unit]]
+                if re.fullmatch(r'\d+\.\d{3}', token):
+                    # Informal dot notation has two interpretations. Only the card
+                    # can corroborate one; do not pick the smaller one by default.
+                    amounts.append(Decimal(token) * SCALE[unit])
+                    amounts = sorted(set(amounts))
+            except ValueError:
+                pass
+        mention = {'start': match.start(), 'end': match.end(), 'token': token,
+                   'unit': unit, 'role': role, 'amounts': amounts,
+                   'approximate': bool(re.search(
+                       r'\b(?:nhinh(?: hon)?|khoang|hon|gan|tam|tu)\s*$', prefix)),
+                   'starting': bool(re.search(r'\btu\s*$', prefix))}
+        if mentions:
+            previous = mentions[-1]
+            # "7 tỷ 650 tr" is one additive amount, not two apartment offers.
+            if (previous['unit'] == 'ty' and unit in {'trieu', 'tr'}
+                    and role == 'sale_total' and previous['role'] != 'unit_price'
+                    and re.fullmatch(r'\s*', value[previous['end']:match.start()])
+                    and len(previous['amounts']) == len(amounts) == 1
+                    and Decimal(0) < amounts[0] < 10**9):
+                previous['amounts'] = [previous['amounts'][0] + amounts[0]]
+                previous['end'] = match.end()
+                continue
+        mentions.append(mention)
+    return mentions
+
+
 def housing_title_flags(title):
-    value = fold(title)
-    flags = set()
-    if re.search(r'\b(?:chi )?tu\s*\d[\d.,]*\s*(?:ty|trieu)', value):
+    value, flags = fold(title), set()
+    mentions = _title_money(title)
+    sale_totals = [m for m in mentions if m['role'] == 'sale_total']
+    if any(m['starting'] and m['role'] in {'sale_total', 'unit_price'} for m in mentions):
         flags.add('starting_price')
-    if (len(re.findall(r'\d[\d.,]*\s*(?:ty|trieu|tr\b)', value)) > 1
-            or len(re.findall(r'\d[\d.,]*\s*m(?:2|²)', value)) > 1
-            or re.search(r'\b\d+\s*can\b|bang gia|gio hang|quy can|quy hang', value)):
+    if any(not m['amounts'] and m['role'] in {'sale_total', 'unit_price'} for m in mentions):
+        flags.add('ambiguous_title_price')
+    if (len(sale_totals) > 1
+            or len(re.findall(r'(?<![\w.,])\d[\d.,]*\s*m(?:2|²)', value)) > 1
+            or re.search(r'\b(?:\d+\s*can|bang gia|gio hang|quy can|quy hang|chuoi can|'
+                         r'tong hop (?:cac )?can(?: ho)?)\b', value)):
         flags.add('possible_multi_unit')
+    if mentions and not sale_totals and any(m['role'] in {'down_payment', 'discount', 'rent'} for m in mentions):
+        flags.add('sale_price_unconfirmed')
     return flags
+
+
+def title_price_context_resolved(title, card_price, policy):
+    """Allow reclassifying an upstream heuristic only with a corroborated total."""
+    totals = [m for m in _title_money(title) if m['role'] == 'sale_total']
+    return bool(card_price and len(totals) == 1 and not totals[0]['approximate']
+                and any(abs(v - card_price) / card_price <= Decimal(str(policy['housing_price_mismatch_tolerance']))
+                        for v in totals[0]['amounts']))
+
+
+def title_money_information(title):
+    return {'title_' + m['role'] + '_mentioned' for m in _title_money(title)
+            if m['role'] != 'sale_total'}
 
 
 def title_card_conflicts(title, card_price, card_area, bedrooms, policy):
@@ -82,26 +162,29 @@ def title_card_conflicts(title, card_price, card_area, bedrooms, policy):
                 flags.add('title_card_area_mismatch')
         except ValueError:
             flags.add('title_area_ambiguous')
-    flex = re.search(r'\b\d+\s*pn\s*\+\s*\d+', value)
+    flex = any(not re.match(r'\s*(?:ty|trieu|tr\b|m(?:2|²)?\b)', value[m.end():])
+               for m in re.finditer(r'\b\d+\s*pn\s*\+\s*\d+(?:[.,]\d+)?', value))
     if flex:
         flags.add('flex_room_count_requires_review')
     bedroom_matches = re.findall(r'\b(\d+)\s*(?:pn|phong ngu|ngu)(?=\b|\d)', value)
     if not flex and len(bedroom_matches) == 1 and bedrooms is not None and int(bedroom_matches[0]) != bedrooms:
         flags.add('title_card_bedrooms_mismatch')
-    price_matches = re.findall(r'(?<![\w.,])(\d+(?:[.,]\d+)*)\s*ty\b', value)
-    approximate = re.search(r'nhinh|khoang|hon|gan|\btu\b|cat lo|chiet khau|tra truoc|tiet kiem', value)
-    if len(price_matches) == 1 and card_price and not approximate:
-        token = price_matches[0]
-        # A single dot with three trailing digits in informal titles is ambiguous.
-        if re.fullmatch(r'\d+[.,]\d{3}', token):
+    totals = [m for m in _title_money(title) if m['role'] == 'sale_total']
+    if len(totals) == 1 and card_price and not totals[0]['approximate']:
+        candidates = totals[0]['amounts']
+        matched = any(abs(v - card_price) / card_price <= Decimal(str(policy['housing_price_mismatch_tolerance']))
+                      for v in candidates)
+        if len(candidates) > 1 and not matched:
             flags.add('title_price_separator_ambiguous')
-        else:
-            try:
-                title_price = housing_number(token) * 10**9
-                if abs(title_price - card_price) / card_price > Decimal(str(policy['housing_price_mismatch_tolerance'])):
-                    flags.add('title_card_price_mismatch')
-            except ValueError:
-                flags.add('title_price_separator_ambiguous')
+        elif len(candidates) == 1 and not matched:
+            flags.add('title_card_price_mismatch')
+    if card_price and card_area:
+        for mention in _title_money(title):
+            if mention['role'] == 'unit_price' and not mention['approximate'] and len(mention['amounts']) == 1:
+                actual = card_price / card_area
+                tolerance = policy.get('housing_unit_price_mismatch_tolerance', policy['housing_area_mismatch_tolerance'])
+                if abs(mention['amounts'][0] - actual) / actual > Decimal(str(tolerance)):
+                    flags.add('title_card_unit_price_mismatch')
     return flags
 
 

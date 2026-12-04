@@ -9,6 +9,17 @@ tmp/
 # Generated quality reports, review queues and row-level audit outputs.
 /reports/*
 !/reports/eda_findings.md
+!/reports/housing_collection.md
+!/reports/jobs_collection.md
+!/reports/mortgage_products.docx
+!/reports/preprocessing/
 
+data/requests_experiment/
+data/detail_sample/
+data/detail_full/
+data/raw/20*/
+
+/docs/
+AGENTS.md
 
 .ipynb_checkpoints/

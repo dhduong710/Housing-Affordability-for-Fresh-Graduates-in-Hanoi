@@ -3,7 +3,9 @@
 from decimal import Decimal
 from .common import (canonical_url, dataset_report, decimal, duplicates, finalize,
                      fold, posted_date, text, utc_timestamp)
-from .parsers import area, housing_title_flags, place_name, price, rooms, title_card_conflicts
+from .parsers import (area, housing_title_flags, place_name, price, rooms,
+                      title_card_conflicts, title_money_information, title_price_context_resolved)
+from .qa_findings import apply_findings
 
 REQUIRED = ['listing_id', 'source_url', 'collected_at_utc', 'title', 'price_text',
             'area_text', 'district', 'ward', 'bedrooms_text', 'bathrooms_text', 'quality_flags']
@@ -18,7 +20,7 @@ ADDED = ['input_row', 'record_id', 'source', 'canonical_url', 'collected_at', 'p
          'status', 'primary_reason', 'reason_codes']
 
 
-def clean(rows, details, policy, raw_columns):
+def clean(rows, details, policy, raw_columns, qa_findings=None):
     detail_by_id = {}
     raw_ids = {r['listing_id'] for r in rows}
     for item in details:
@@ -66,10 +68,16 @@ def clean(rows, details, policy, raw_columns):
         if row['area_m2'] is None:
             hard.add('missing_or_invalid_area')
         # Preserve upstream content warnings. Recompute missingness from normalized fields.
-        review |= {f for f in original['quality_flags'].split(';') if f in {
-            'possible_multi_unit', 'starting_price', 'review_property_type',
-            'card_detail_price_mismatch', 'card_detail_area_mismatch'}}
-        review |= housing_title_flags(row['title'])
+        upstream = set(original['quality_flags'].split(';'))
+        review |= upstream & {'review_property_type', 'card_detail_price_mismatch', 'card_detail_area_mismatch'}
+        title_flags = housing_title_flags(row['title'])
+        for warning in (upstream & {'possible_multi_unit', 'starting_price'}) - title_flags:
+            if title_price_context_resolved(row['title'], row['price_vnd'], policy):
+                flags.add('upstream_' + warning + '_reclassified')
+            else:
+                review.add(warning)
+        flags |= title_money_information(row['title'])
+        review |= title_flags
         review |= title_card_conflicts(row['title'], row['price_vnd'], row['area_m2'], row['bedrooms'], policy)
         detail = detail_by_id.get(original['listing_id'])
         row['detail_available'] = detail is not None
@@ -108,9 +116,12 @@ def clean(rows, details, policy, raw_columns):
             review.add('review_large_area')
         if row['posted_date'] is None:
             flags.add('posted_date_unresolved')
+        apply_findings((qa_findings or {}).get(original['listing_id'], []), flags, review)
         row.update(flags=flags, hard=hard, review=review)
         result.append(row)
-    duplicate_summary = duplicates(result, 'listing_id', ['title', 'district_normalized', 'ward_normalized', 'area_m2', 'bedrooms'], 'housing_')
+    duplicate_summary = duplicates(result, 'listing_id',
+                                   ['title', 'district_normalized', 'ward_normalized', 'area_m2', 'bedrooms'],
+                                   'housing_', optional_signature_fields={'bedrooms'})
     result = finalize(result)
     columns = list(dict.fromkeys(raw_columns + ['price_vnd', 'area_m2', 'bedrooms', 'bathrooms', 'price_per_m2_million'] + DETAIL_FIELDS + ADDED))
     for row in result:

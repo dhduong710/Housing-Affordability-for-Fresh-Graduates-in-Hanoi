@@ -132,8 +132,136 @@ def group_identifier(prefix, values):
     return prefix + hashlib.sha256(value.encode("utf-8")).hexdigest()[:20]
 
 
-def duplicates(rows, id_field, signature_fields, prefix):
+def signature_value(row, field):
+    """Canonical numeric equality; source geographic labels are never remapped."""
+    if field in {'area_m2', 'bedrooms', 'bathrooms'}:
+        value = decimal(row.get(field))
+        return format(value.normalize(), 'f') if value is not None and value > 0 else ''
+    return fold(row.get(field))
+
+
+def _connected_duplicates(rows, id_field, signature_fields, optional_fields, prefix):
+    """Connected source identities plus compatible, exact attribute evidence.
+
+    Optional missingness is not a mismatch. Conflicting known values prevent a
+    missing record from bridging incompatible cohorts through a weak signature.
+    Strong ID/URL identity is always preserved, including conflicting versions.
+    """
+    if not optional_fields <= set(signature_fields):
+        raise ValueError('Optional duplicate fields must belong to the signature')
+    required = [f for f in signature_fields if f not in optional_fields]
+    if not required:
+        raise ValueError('Duplicate grouping needs required evidence fields')
+    optional = sorted(optional_fields)
+    identities, urls, candidates = defaultdict(list), defaultdict(list), defaultdict(list)
+    parent = list(range(len(rows)))
+    incomplete, ambiguous_blocks, ambiguous_rows = 0, 0, set()
+    core_keys = []
+    edge_counts = Counter()
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    def link(indices, evidence):
+        if len(indices) < 2:
+            return
+        first = indices[0]
+        for i in indices[1:]:
+            left, right = find(first), find(i)
+            if left != right:
+                parent[right] = left
+        edge_counts[evidence] += len(indices) - 1
+
+    for i, row in enumerate(rows):
+        if text(row.get(id_field)):
+            identities[(row['source'], row[id_field])].append(i)
+        if row.get('canonical_url'):
+            urls[row['canonical_url']].append(i)
+        key = tuple(signature_value(row, f) for f in required)
+        core_keys.append(key if all(key) else None)
+        if all(key):
+            candidates[key].append(i)
+        else:
+            incomplete += 1
+
+    for groups, flag in [(identities, 'duplicate_id'), (urls, 'duplicate_url')]:
+        for indices in groups.values():
+            if len(indices) < 2:
+                continue
+            link(indices, flag)
+            payloads = {json.dumps({k: encoded(v) for k, v in rows[i].items()
+                                   if k not in {'input_row', 'record_id', 'duplicate_group_id', 'flags', 'hard', 'review'}},
+                                  sort_keys=True) for i in indices}
+            for i in indices:
+                rows[i]['review' if len(payloads) > 1 else 'flags'].add(
+                    flag + ('_conflict' if len(payloads) > 1 else '_exact'))
+            if len(payloads) == 1:
+                for i in indices[1:]:
+                    rows[i]['hard'].add('exact_duplicate_record')
+
+    for indices in candidates.values():
+        if len(indices) < 2:
+            continue
+        known = [{signature_value(rows[i], f) for i in indices if signature_value(rows[i], f)}
+                 for f in optional]
+        if any(len(values) > 1 for values in known):
+            ambiguous_blocks += 1
+            ambiguous_rows.update(indices)
+            cohorts = defaultdict(list)
+            for i in indices:
+                rows[i]['review'].add('duplicate_signature_ambiguous')
+                cohorts[tuple(signature_value(rows[i], f) for f in optional)].append(i)
+            for cohort in cohorts.values():
+                link(cohort, 'compatible_signature')
+        else:
+            link(indices, 'compatible_signature')
+
+    components = defaultdict(list)
+    for i in range(len(rows)):
+        components[find(i)].append(i)
+    suspected_groups, suspected_rows, bridged = 0, 0, 0
+    for indices in components.values():
+        members = sorted({(rows[i]['source'], text(rows[i].get(id_field))) for i in indices})
+        if len(members) == 1 and members[0][1]:
+            group = group_identifier(prefix, members[0])
+        else:
+            # Sorted source identities make groups independent of CSV row order.
+            # A membership change belongs to a new dataset version and may change ID.
+            tokens = sorted({json.dumps([rows[i]['source'], text(rows[i].get(id_field))
+                                         or rows[i].get('canonical_url') or rows[i]['record_id']],
+                                        ensure_ascii=False, separators=(',', ':')) for i in indices})
+            group = group_identifier(prefix + 'split_v1_', tokens)
+        for i in indices:
+            rows[i]['duplicate_group_id'] = group
+        if len(members) > 1:
+            suspected_groups += 1
+            suspected_rows += len(indices)
+            for i in indices:
+                rows[i]['review'].add('suspected_same_entity')
+        if len({core_keys[i] for i in indices if core_keys[i] is not None}) > 1:
+            bridged += 1
+        if any(len({signature_value(rows[i], f) for i in indices if signature_value(rows[i], f)}) > 1
+               for f in optional):
+            for i in indices:
+                rows[i]['review'].add('duplicate_group_attribute_conflict')
+    return {'duplicate_id_extra_rows': sum(len(v) - 1 for v in identities.values()),
+            'duplicate_url_extra_rows': sum(len(v) - 1 for v in urls.values()),
+            'suspected_entity_groups': suspected_groups, 'suspected_entity_rows': suspected_rows,
+            'split_group_count': len(components), 'max_split_group_rows': max(map(len, components.values()), default=0),
+            'incomplete_signature_rows': incomplete, 'ambiguous_signature_blocks': ambiguous_blocks,
+            'ambiguous_signature_rows': len(ambiguous_rows), 'bridged_groups': bridged,
+            'evidence_links': dict(sorted(edge_counts.items())),
+            'required_signature_fields': required, 'optional_signature_fields': optional,
+            'split_group_column': 'duplicate_group_id', 'grouping_version': 'housing-connected-v1'}
+
+
+def duplicates(rows, id_field, signature_fields, prefix, optional_signature_fields=None):
     """No fuzzy/attribute group is silently deleted. Only identical payload repeats are excluded."""
+    if optional_signature_fields is not None:
+        return _connected_duplicates(rows, id_field, signature_fields, set(optional_signature_fields), prefix)
     identities, urls, candidates = defaultdict(list), defaultdict(list), defaultdict(list)
     for index, row in enumerate(rows):
         identities[(row["source"], row[id_field])].append(index)
@@ -184,20 +312,31 @@ def finalize(rows):
 
 
 def profile(rows, columns):
-    return {"rows": len(rows), "missing": {k: sum(r.get(k) is None or str(r.get(k, "")).strip() == "" for r in rows) for k in columns}}
+    missing = {k: sum(r.get(k) is None or str(r.get(k, '')).strip() == '' for r in rows) for k in columns}
+    unknown = {k: sum(r.get(k) == 'unknown' for r in rows) for k in columns}
+    return {'rows': len(rows), 'missing': missing, 'unknown': unknown,
+            'missing_rate': {k: round(v / len(rows), 6) if rows else None for k, v in missing.items()}}
+
+
+def coverage(rows, field):
+    result = {}
+    for group in sorted({encoded(r.get(field)) or 'unknown' for r in rows}):
+        subset = [r for r in rows if (encoded(r.get(field)) or 'unknown') == group]
+        statuses = Counter(r['status'] for r in subset)
+        result[group] = {'raw': len(subset), 'accepted': statuses['accepted'], 'review': statuses['review'],
+                         'excluded': statuses['excluded'], 'retention_rate': round(statuses['accepted'] / len(subset), 6),
+                         'primary_reasons': dict(sorted(Counter(r['primary_reason'] for r in subset).items()))}
+    return result
 
 
 def dataset_report(raw, rows, raw_columns, columns, group_field, duplicate_summary):
-    groups = sorted({encoded(r.get(group_field)) or "unknown" for r in rows})
-    coverage = {}
-    for group in groups:
-        subset = [r for r in rows if (encoded(r.get(group_field)) or "unknown") == group]
-        statuses = Counter(r["status"] for r in subset)
-        coverage[group] = {"raw": len(subset), "accepted": statuses["accepted"], "review": statuses["review"], "excluded": statuses["excluded"], "retention_rate": round(statuses["accepted"] / len(subset), 6)}
     return {"before": profile(raw, raw_columns), "after_all": profile(rows, columns),
             "after_accepted": profile([r for r in rows if r["status"] == "accepted"], columns),
             "status_counts": dict(Counter(r["status"] for r in rows)),
             "primary_reasons": dict(Counter(r["primary_reason"] for r in rows)),
             "flag_counts_overlapping": dict(Counter(f for r in rows for f in r["quality_flags"].split(";") if f)),
-            "coverage": coverage, "duplicates": duplicate_summary}
+            'coverage': coverage(rows, group_field), 'coverage_dimension': group_field,
+            'status_rates': {k: round(sum(r['status'] == k for r in rows) / len(rows), 6) if rows else None
+                             for k in ['accepted', 'review', 'excluded']},
+            'duplicates': duplicate_summary}
 
