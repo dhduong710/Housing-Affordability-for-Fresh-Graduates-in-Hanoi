@@ -124,3 +124,7 @@ reports/eda_findings.md          # 8 insights, selection bias, feature candidate
 Housing dùng toàn bộ 11.051 tin accepted. Salary giới hạn tin xác định Hà Nội và khoảng yêu cầu kinh nghiệm giao với 0–12 tháng; tỷ lệ có nhãn lương được tính từ raw bằng parser của Member 3. Phân phối lương chính sử dụng 3.204 tin có hai cận VND/tháng dương. Chỉ một nguồn tuyển dụng (TopCV); `occupation_group` là nhóm nghề suy từ chức danh, không phải ngành doanh nghiệp. Không suy diễn lương thực nhận hoặc giá giao dịch.
 
 Khi cập nhật dữ liệu, chạy lại notebook và cập nhật `reports/eda_findings.md` theo kết quả mới. Báo cáo hiện tại ghi hash dữ liệu sử dụng và liên kết tới từng biểu đồ. Giữ các file audit QA của Member 3 ngoài Git.
+
+## Machine Learning & Evaluation — Member 5
+
+See [README_ML.md](README_ML.md) for training, evaluation and inference instructions.

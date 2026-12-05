@@ -1,0 +1,5 @@
+candidate_id,family,target,features,params,mae_vnd,rmse_vnd,r2,median_ae_vnd,mape_pct,bias_vnd,fold_mae_std_vnd
+c22,forest,log,full,"{""max_depth"": null, ""max_features"": 0.7, ""min_samples_leaf"": 3, ""n_estimators"": 100}",1437008398.284133,3394971704.881807,0.7792864210403816,692296612.7399666,16.12903915124474,-306292132.1819532,42176482.19278022
+ab_area_district,forest,log,area_district,"{""max_depth"": null, ""max_features"": 0.7, ""min_samples_leaf"": 3, ""n_estimators"": 100}",1505610566.0325437,3254013692.499025,0.7972338350570138,785234258.142966,17.45650539487551,-263979836.28990132,33587252.697094634
+ab_area_location,forest,log,area_location,"{""max_depth"": null, ""max_features"": 0.7, ""min_samples_leaf"": 3, ""n_estimators"": 100}",1417725085.9546316,3307175052.63784,0.7905544673871027,696648514.1356878,16.17591331788667,-286818834.0094203,53795223.151468314
+ab_area_rooms,forest,log,area_rooms,"{""max_depth"": null, ""max_features"": 0.7, ""min_samples_leaf"": 3, ""n_estimators"": 100}",2006005718.4384751,4150151878.410754,0.6701741306838247,1077280349.3249807,23.107519422988553,-441892533.68891644,52853367.59661943
