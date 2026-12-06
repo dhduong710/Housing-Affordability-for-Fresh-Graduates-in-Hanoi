@@ -160,6 +160,38 @@ Ví dụ: nhập tay giá 3 tỷ, thu nhập 50 triệu, chi tiêu 15 triệu, t
 | Vay được và trả nổi | không, đủ tiền mặt trước (`cash_first`) | tháng 21 | tháng 12 |
 | Đủ tiền mua tiền mặt | tháng 161 | tháng 71 | tháng 58 |
 
+## App (`app.py`)
+
+Trang Streamlit ở thư mục gốc repo, dùng mô hình M5-v2 (`src.modeling_v2.predict`), ba kịch
+bản ở trên và các hàm hiển thị trong `dashboard.py`.
+
+```powershell
+$env:PYTHONUTF8=1
+.\.venv\Scripts\python.exe -m pip install -r requirements-app.txt
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+- **Thanh bên:** (1) căn hộ: chọn quận, phường, diện tích, số phòng để mô hình dự đoán giá,
+  hoặc tự nhập giá; (2) thu nhập thực nhận, chi tiêu, tiền tiết kiệm; (3) tùy chọn: cách trả
+  nợ, lãi sau ưu đãi cao hơn dự kiến (kiểm tra sức chịu đựng), tiền tối thiểu còn lại mỗi
+  tháng, số năm mô phỏng (mặc định 30).
+- **Trang chính:** câu trả lời của kịch bản cơ sở bằng một con số to; giá mức cao/giữa/thấp;
+  3 thẻ thời gian (vay được, đủ trả trước, mua thẳng); biểu đồ tiền tiết kiệm so với số tiền
+  cần có và biểu đồ gốc/lãi theo năm. Sai số mô hình, bảng so sánh, bảng trả nợ và giả định
+  nằm trong các mục gập; giải thích ngắn nằm trong dấu (?) cạnh nhãn.
+- Nếu mô hình không tải được hoặc không dự đoán được (khu vực lạ, diện tích ngoài khoảng),
+  app báo lỗi và chuyển sang ô nhập giá tay.
+- Ý tưởng giao diện tham khảo từ các trang tính khả năng mua nhà (NerdWallet, Rocket
+  Mortgage: câu trả lời nhanh ở đầu trang, bảng so sánh, DTI cạnh khoản trả) và trang tính
+  lãi vay tiếng Việt (mecanik.dev, Báo Hà Tĩnh: thẻ tóm tắt, biểu đồ gốc/lãi, bảng trả nợ,
+  thử lãi cao hơn 1–2 điểm).
+- Giao diện theo phong cách shadcn/ui của
+  [streamlit-shadcn-ui](https://github.com/ObservedObserver/streamlit-shadcn-ui), làm lại bằng
+  theme có sẵn của Streamlit (không cài thêm thư viện), đặt trong `.streamlit/config.toml`:
+  nền trắng, chữ gần đen `#09090b`, viền xám nhạt `#e4e4e7`; chỉ biểu đồ có màu (thận trọng
+  cam `#f54900`, cơ sở đen `#18181b`, lạc quan xanh ngọc `#009689`). Font Be Vietnam Pro
+  (Google Fonts, giấy phép OFL, thiết kế cho tiếng Việt; không có mạng thì dùng font hệ thống).
+
 ## Chạy kiểm thử
 
 Từ thư mục gốc của repository (PowerShell):
@@ -169,4 +201,5 @@ $env:PYTHONUTF8=1
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_simulation*.py" -v
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_mortgage.py" -v
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_scenarios.py" -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_dashboard.py" -v
 ```

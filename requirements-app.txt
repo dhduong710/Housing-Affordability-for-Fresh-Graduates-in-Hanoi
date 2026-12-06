@@ -1,0 +1,4 @@
+# Dashboard (app.py). Install alongside requirements.txt, requirements-ml.txt and
+# requirements-ml-v2.txt (the app uses the M5-v2 model).
+streamlit==1.67.0
+altair==6.3.0

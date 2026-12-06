@@ -1,0 +1,29 @@
+# Look of the dashboard (app.py), modelled on shadcn/ui as used by
+# https://github.com/ObservedObserver/streamlit-shadcn-ui: white background, near-black
+# text, light grey borders, colour only in charts (orange #f54900 and teal #009689, taken
+# from that project's screenshot). Font Be Vietnam Pro (Google Fonts, OFL licence, made for
+# Vietnamese). Without internet the app falls back to the system sans-serif.
+
+[client]
+toolbarMode = "viewer"
+
+[theme]
+base = "light"
+primaryColor = "#18181b"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f4f5"
+textColor = "#09090b"
+linkColor = "#18181b"
+borderColor = "#e4e4e7"
+showWidgetBorder = true
+dataframeHeaderBackgroundColor = "#fafafa"
+font = "Be Vietnam Pro:https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap, sans-serif"
+headingFontSizes = ["1.75rem", "1.125rem", "1rem"]
+headingFontWeights = [700, 600, 600]
+baseRadius = "0.625rem"
+metricValueFontSize = "1.75rem"
+chartCategoricalColors = ["#f54900", "#18181b", "#009689", "#a1a1aa"]
+
+[theme.sidebar]
+backgroundColor = "#fafafa"
+secondaryBackgroundColor = "#ffffff"
