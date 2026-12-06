@@ -1,0 +1,47 @@
+{
+  "comparison_sha256": "025906f22723b7eae05da051b573b406a3786e4c3661896f5bd61a9d78b91afd",
+  "fingerprint": {
+    "code_sha256": {
+      "__init__.py": "c25f0b4c1bcbd5c63e8b6e1013ce57f287cde3ea486931123865730864f88849",
+      "core.py": "22ef2efec20fe81c9cb6e5c49a63370dbce5bae679fc1663ed770dcfc77a00f9",
+      "evaluate_model.py": "bc4d2564e926f80fedebe0e4f10c0e07c49ec51ce0c746b858c5189cbe0c7316",
+      "predict.py": "5abc6ce13ffbeef51dc3543f55f3655d485986609fc219f8d1472ded1ea3f3fc",
+      "prepare.py": "f3e2eb884513ce41f8ad00cc77ac753ec2439f1490c3f37c295a0882ae86bf84",
+      "train_model.py": "4a39566f4d9394a8b4192c6e6b83c082cf136037aa6bf99fa240159265122698"
+    },
+    "dataset_sha256": "68aa055b325e06dbd627aaaa0f92174baec8dcdb070a762110be8f00622833fc",
+    "environment": {
+      "joblib": "1.5.3",
+      "numpy": "2.3.5",
+      "pandas": "2.2.3",
+      "python": "3.12.4",
+      "scipy": "1.17.0",
+      "sklearn": "1.8.0"
+    },
+    "manifest_sha256": "57168176198039606f319830d3afcfeb39fba020d56337f214db9f77ec3ec337",
+    "protocol_sha256": "0c5ee200f32f22c66d05ec4a8ffc4a696dce059c8f97c5ba0d3615234fdaf604",
+    "split_sha256": "846edff256095386c81a8dc7a426274ad5ad95ba5fee47abe7b8a35170feebc7"
+  },
+  "model_sha256": "f3a98fe49b70f75564a9fa2e132d039d1ac5ae17de273d5afb8c6ee2f2083183",
+  "selection_sha256": "94e808c68838eb6cc133d0a93795f34048c6d0483371374ca49f32eab50f6207",
+  "test_metrics": {
+    "bias_vnd": -333546342.15813667,
+    "mae_vnd": 1403223876.9728332,
+    "mape_pct": 15.273978783827385,
+    "median_ae_vnd": 638315380.6148453,
+    "r2": 0.7506575362601111,
+    "rmse_vnd": 3720635177.754324
+  },
+  "winner": {
+    "candidate_id": "c22",
+    "family": "forest",
+    "features": "full",
+    "params": {
+      "max_depth": null,
+      "max_features": 0.7,
+      "min_samples_leaf": 3,
+      "n_estimators": 100
+    },
+    "target": "log"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "winner": "lgb_unit",
+  "criterion": "min development OOF MAE",
+  "params": {
+    "objective": "regression",
+    "n_estimators": 400,
+    "learning_rate": 0.05,
+    "num_leaves": 31,
+    "min_child_samples": 20,
+    "reg_lambda": 1,
+    "random_state": 4142,
+    "verbosity": -1,
+    "deterministic": true,
+    "force_col_wise": true
+  },
+  "dataset_sha256": "68aa055b325e06dbd627aaaa0f92174baec8dcdb070a762110be8f00622833fc",
+  "split_sha256": "846edff256095386c81a8dc7a426274ad5ad95ba5fee47abe7b8a35170feebc7",
+  "oof_sha256": "6ce5cad027db094c53fbbf8092aee45f0203372546c6607dbf3ab4043d3f2ab1",
+  "audited_exploration_sha256": {
+    "comparison.csv": "e0b9c5644ef6c8ef1c2e50ed1f82fcb2a89d66f30cf8add791be576056b3ff26",
+    "fold_metrics.csv": "e8004eeb437a3400f73d8792f52f598a07b09369f56ae412cd9f6bdf588c397e",
+    "oof_predictions.csv": "6ce5cad027db094c53fbbf8092aee45f0203372546c6607dbf3ab4043d3f2ab1",
+    "protocol.json": "d76a7857a3ce983531172967636fe7e9afe02b1b1b15198c5cb5c853d0c574c6"
+  },
+  "evaluation_scope": "Exploratory CV; old test already observed. No new independent test. Selection frozen before retrospective scoring."
+}

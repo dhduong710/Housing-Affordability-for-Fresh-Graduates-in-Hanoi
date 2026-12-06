@@ -1,0 +1,542 @@
+{
+  "checkpoint_version": 6,
+  "manifest": {
+    "run_id": "20261103T135708605718Z_topcv_browser",
+    "started_at": "2026-11-03T13:57:08.606637+00:00",
+    "schema_version": 7,
+    "source": "topcv",
+    "profiles": [
+      {
+        "name": "all_jobs",
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=1"
+      }
+    ],
+    "parser_fingerprint": "7fbaf5cefb67dd3b221146c00de5b7e8b2513bb30f876c161c5641fa045f1a8a",
+    "data_directory": "data/raw/jobs/20261103T135708605718Z_topcv_browser",
+    "result": "limited",
+    "stop_reason": "max_pages",
+    "updated_at": "2026-11-11T20:13:37.501108+00:00",
+    "records_collected": 17131,
+    "rate_delay": 30.0,
+    "auto_resume": {
+      "resumes_used": 0,
+      "target_page": 100,
+      "base_cooldown_seconds": 30.0,
+      "status": "target_reached",
+      "next_resume_at": null,
+      "cooldown_mode": "fixed"
+    },
+    "active_pass_start_index": 0,
+    "pages": [
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=1",
+        "page_number": 1,
+        "collected_at": "2026-11-11T18:55:16.201119+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=2",
+        "page_number": 2,
+        "collected_at": "2026-11-11T18:55:53.523056+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=3",
+        "page_number": 3,
+        "collected_at": "2026-11-11T18:56:32.100674+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=4",
+        "page_number": 4,
+        "collected_at": "2026-11-11T18:57:10.132906+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=5",
+        "page_number": 5,
+        "collected_at": "2026-11-11T18:57:46.950425+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=6",
+        "page_number": 6,
+        "collected_at": "2026-11-11T18:58:23.680323+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=7",
+        "page_number": 7,
+        "collected_at": "2026-11-11T18:59:00.039414+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=8",
+        "page_number": 8,
+        "collected_at": "2026-11-11T18:59:35.403336+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=9",
+        "page_number": 9,
+        "collected_at": "2026-11-11T19:00:15.153566+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=10",
+        "page_number": 10,
+        "collected_at": "2026-11-11T19:00:55.373142+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=11",
+        "page_number": 11,
+        "collected_at": "2026-11-11T19:01:33.533269+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=12",
+        "page_number": 12,
+        "collected_at": "2026-11-11T19:02:08.703011+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=13",
+        "page_number": 13,
+        "collected_at": "2026-11-11T19:02:47.877905+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=14",
+        "page_number": 14,
+        "collected_at": "2026-11-11T19:03:25.408968+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=15",
+        "page_number": 15,
+        "collected_at": "2026-11-11T19:04:00.571825+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=16",
+        "page_number": 16,
+        "collected_at": "2026-11-11T19:04:42.012979+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=17",
+        "page_number": 17,
+        "collected_at": "2026-11-11T19:05:21.512529+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=18",
+        "page_number": 18,
+        "collected_at": "2026-11-11T19:06:02.295618+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=19",
+        "page_number": 19,
+        "collected_at": "2026-11-11T19:06:44.494813+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=20",
+        "page_number": 20,
+        "collected_at": "2026-11-11T19:07:24.785267+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=21",
+        "page_number": 21,
+        "collected_at": "2026-11-11T19:08:03.443624+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=22",
+        "page_number": 22,
+        "collected_at": "2026-11-11T19:08:45.111897+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=23",
+        "page_number": 23,
+        "collected_at": "2026-11-11T19:09:23.164249+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=24",
+        "page_number": 24,
+        "collected_at": "2026-11-11T19:10:04.427758+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=25",
+        "page_number": 25,
+        "collected_at": "2026-11-11T19:10:44.381227+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=26",
+        "page_number": 26,
+        "collected_at": "2026-11-11T19:11:23.307683+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=27",
+        "page_number": 27,
+        "collected_at": "2026-11-11T19:12:04.872662+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=28",
+        "page_number": 28,
+        "collected_at": "2026-11-11T19:12:43.360103+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=29",
+        "page_number": 29,
+        "collected_at": "2026-11-11T19:13:24.824478+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=30",
+        "page_number": 30,
+        "collected_at": "2026-11-11T19:14:07.507226+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=31",
+        "page_number": 31,
+        "collected_at": "2026-11-11T19:14:46.443762+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=32",
+        "page_number": 32,
+        "collected_at": "2026-11-11T19:15:29.138912+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=33",
+        "page_number": 33,
+        "collected_at": "2026-11-11T19:16:11.478490+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=34",
+        "page_number": 34,
+        "collected_at": "2026-11-11T19:16:53.767814+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=35",
+        "page_number": 35,
+        "collected_at": "2026-11-11T19:17:35.301886+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=36",
+        "page_number": 36,
+        "collected_at": "2026-11-11T19:18:17.680672+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=37",
+        "page_number": 37,
+        "collected_at": "2026-11-11T19:18:56.582320+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=38",
+        "page_number": 38,
+        "collected_at": "2026-11-11T19:19:37.151655+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=39",
+        "page_number": 39,
+        "collected_at": "2026-11-11T19:20:17.810832+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=40",
+        "page_number": 40,
+        "collected_at": "2026-11-11T19:20:55.076668+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=41",
+        "page_number": 41,
+        "collected_at": "2026-11-11T19:21:33.636083+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=42",
+        "page_number": 42,
+        "collected_at": "2026-11-11T19:22:13.827118+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=43",
+        "page_number": 43,
+        "collected_at": "2026-11-11T19:22:50.228029+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=44",
+        "page_number": 44,
+        "collected_at": "2026-11-11T19:23:25.645380+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=45",
+        "page_number": 45,
+        "collected_at": "2026-11-11T19:24:04.960600+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=46",
+        "page_number": 46,
+        "collected_at": "2026-11-11T19:24:45.533148+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=47",
+        "page_number": 47,
+        "collected_at": "2026-11-11T19:25:26.220649+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=48",
+        "page_number": 48,
+        "collected_at": "2026-11-11T19:26:04.360673+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=49",
+        "page_number": 49,
+        "collected_at": "2026-11-11T19:26:43.662492+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=50",
+        "page_number": 50,
+        "collected_at": "2026-11-11T19:27:22.233401+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=51",
+        "page_number": 51,
+        "collected_at": "2026-11-11T19:28:01.128641+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=52",
+        "page_number": 52,
+        "collected_at": "2026-11-11T19:28:39.861012+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=53",
+        "page_number": 53,
+        "collected_at": "2026-11-11T19:29:17.984711+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=54",
+        "page_number": 54,
+        "collected_at": "2026-11-11T19:29:57.896549+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=55",
+        "page_number": 55,
+        "collected_at": "2026-11-11T19:30:34.299437+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=56",
+        "page_number": 56,
+        "collected_at": "2026-11-11T19:31:14.847368+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=57",
+        "page_number": 57,
+        "collected_at": "2026-11-11T19:31:53.998909+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=58",
+        "page_number": 58,
+        "collected_at": "2026-11-11T19:32:34.496739+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=59",
+        "page_number": 59,
+        "collected_at": "2026-11-11T19:33:13.631351+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=60",
+        "page_number": 60,
+        "collected_at": "2026-11-11T19:33:52.310777+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=61",
+        "page_number": 61,
+        "collected_at": "2026-11-11T19:34:29.393892+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=62",
+        "page_number": 62,
+        "collected_at": "2026-11-11T19:35:09.676468+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=63",
+        "page_number": 63,
+        "collected_at": "2026-11-11T19:35:45.492996+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=64",
+        "page_number": 64,
+        "collected_at": "2026-11-11T19:36:24.247431+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=65",
+        "page_number": 65,
+        "collected_at": "2026-11-11T19:37:00.524835+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=66",
+        "page_number": 66,
+        "collected_at": "2026-11-11T19:37:36.791870+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=67",
+        "page_number": 67,
+        "collected_at": "2026-11-11T19:38:16.276865+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=68",
+        "page_number": 68,
+        "collected_at": "2026-11-11T19:38:56.261327+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=69",
+        "page_number": 69,
+        "collected_at": "2026-11-11T19:39:33.899974+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=70",
+        "page_number": 70,
+        "collected_at": "2026-11-11T19:40:11.895573+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=71",
+        "page_number": 71,
+        "collected_at": "2026-11-11T19:40:47.698716+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=72",
+        "page_number": 72,
+        "collected_at": "2026-11-11T19:41:25.815243+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=73",
+        "page_number": 73,
+        "collected_at": "2026-11-11T19:42:02.673908+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=74",
+        "page_number": 74,
+        "collected_at": "2026-11-11T19:42:42.063905+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=75",
+        "page_number": 75,
+        "collected_at": "2026-11-11T19:43:23.438982+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=76",
+        "page_number": 76,
+        "collected_at": "2026-11-11T19:44:03.428767+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=77",
+        "page_number": 77,
+        "collected_at": "2026-11-11T19:44:42.292707+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=78",
+        "page_number": 78,
+        "collected_at": "2026-11-11T19:45:22.394288+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=79",
+        "page_number": 79,
+        "collected_at": "2026-11-11T19:46:02.604449+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=80",
+        "page_number": 80,
+        "collected_at": "2026-11-11T19:46:42.543024+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=81",
+        "page_number": 81,
+        "collected_at": "2026-11-11T19:47:19.603500+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=82",
+        "page_number": 82,
+        "collected_at": "2026-11-11T19:47:57.893131+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=83",
+        "page_number": 83,
+        "collected_at": "2026-11-11T19:48:36.296920+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=84",
+        "page_number": 84,
+        "collected_at": "2026-11-11T19:49:13.343421+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=85",
+        "page_number": 85,
+        "collected_at": "2026-11-11T19:49:53.784637+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=86",
+        "page_number": 86,
+        "collected_at": "2026-11-11T19:50:32.663961+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=87",
+        "page_number": 87,
+        "collected_at": "2026-11-11T19:51:12.997234+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=88",
+        "page_number": 88,
+        "collected_at": "2026-11-11T19:51:50.773513+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=89",
+        "page_number": 89,
+        "collected_at": "2026-11-11T19:52:28.744304+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=90",
+        "page_number": 90,
+        "collected_at": "2026-11-11T19:53:04.552049+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=91",
+        "page_number": 91,
+        "collected_at": "2026-11-11T19:53:44.921266+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=92",
+        "page_number": 92,
+        "collected_at": "2026-11-11T19:54:24.889693+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=93",
+        "page_number": 93,
+        "collected_at": "2026-11-11T19:55:04.386049+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=94",
+        "page_number": 94,
+        "collected_at": "2026-11-11T19:55:43.687183+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=95",
+        "page_number": 95,
+        "collected_at": "2026-11-11T19:56:20.439553+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=96",
+        "page_number": 96,
+        "collected_at": "2026-11-11T19:56:56.479577+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=97",
+        "page_number": 97,
+        "collected_at": "2026-11-11T20:11:32.095041+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=98",
+        "page_number": 98,
+        "collected_at": "2026-11-11T20:12:11.622921+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=99",
+        "page_number": 99,
+        "collected_at": "2026-11-11T20:12:47.378044+00:00"
+      },
+      {
+        "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=100",
+        "page_number": 100,
+        "collected_at": "2026-11-11T20:13:26.706797+00:00"
+      }
+    ],
+    "requests": []
+  },
+  "queue": [
+    {
+      "profile_index": 0,
+      "url": "https://www.topcv.vn/tim-viec-lam-moi-nhat?page=101",
+      "page_number": 101,
+      "offset": 0
+    }
+  ]
+}

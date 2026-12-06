@@ -1,0 +1,2 @@
+# Install in addition to requirements.txt and requirements-ml.txt.
+lightgbm==4.6.0

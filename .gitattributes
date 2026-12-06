@@ -1,0 +1,8 @@
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+# Raw snapshot hashes must survive a Windows checkout unchanged.
+data/raw/** -text
+*.csv -text
+
