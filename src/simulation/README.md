@@ -56,8 +56,8 @@ mọi tham số tùy chọn bằng 0, và mở rộng thêm:
 - cộng phí giao dịch vào mục tiêu cần đạt;
 - trả về lịch sử từng tháng để vẽ biểu đồ.
 
-Vay ngân hàng được mô phỏng riêng trong `mortgage.py` (xem phần dưới). Chưa mô phỏng:
-lạm phát chi tiêu, thuế, bảo hiểm, và giá nhà từ mô hình ML (sẽ nối ở bước sau).
+Vay ngân hàng được mô phỏng riêng trong `mortgage.py`, ba kịch bản và giá nhà từ mô hình
+ML trong `scenarios.py` (xem các phần dưới). Chưa mô phỏng: lạm phát chi tiêu, thuế, bảo hiểm.
 
 ## Mua nhà có vay ngân hàng (`mortgage.py`)
 
@@ -111,6 +111,55 @@ Mức mặc định 43% lấy theo VPBank (DTI trên 43% phải bổ sung hồ s
 "năng lực tài chính tốt" theo VPBank; 50% là mức tối đa chuyên gia khuyên trên báo
 Tiền Phong (04/10/2026). Đây là giả định, có thể chỉnh khi chạy kịch bản.
 
+## Ba kịch bản (`scenarios.py`)
+
+Số liệu của 3 kịch bản nằm trong `config/simulation_scenarios.csv`. Mỗi dòng là một cặp
+(kịch bản, tham số), với các cột giống file `financial_assumptions.csv` mà M2 dự kiến giao:
+`scenario_id, parameter, value, unit, observed/assumed, source/date, notes`. Khi có file
+của M2 cùng định dạng, chỉ cần truyền đường dẫn mới vào `load_scenarios(path)`.
+
+- `load_scenarios(path)`: đọc và kiểm tra bảng, đổi phần trăm thành số thập phân (7 → 0.07).
+- `scenario_prices(prediction, manual_price)`: giá nhà của từng kịch bản. Nếu nhập giá tay
+  thì cả 3 kịch bản dùng giá đó. Nếu không, lấy từ kết quả `predict_price` của M5:
+  thận trọng = `sensitivity_high_vnd`, cơ sở = `price_vnd`, lạc quan = `sensitivity_low_vnd`.
+- `run_scenarios(prices, monthly_income, monthly_expense, initial_savings, **overrides)`:
+  chạy `simulate_home_purchase` cho từng kịch bản. `overrides` áp dụng cho cả 3 kịch bản,
+  ví dụ `repayment_method="declining"` hoặc `min_monthly_buffer=5_000_000`.
+- `summary_rows(results)`: bảng tóm tắt 3 mốc thời gian và khoản vay của từng kịch bản.
+
+| Tham số | Thận trọng | Cơ sở | Lạc quan |
+|---|---|---|---|
+| Tăng lương/năm | 3% | 7% | 10% |
+| Tăng giá nhà/năm | 10% | 5% | 2% |
+| Lãi tiết kiệm/năm | 5,4% | 6,5% | 7,0% |
+| Tỷ lệ trả trước | 40% | 30% | 20% |
+| Kỳ hạn vay | 25 năm | 25 năm | 25 năm |
+| Lãi vay | 9% trong 12 tháng, sau đó 11,5% | 6,5% trong 12 tháng, sau đó 10,75% | 6,5% trong 12 tháng, sau đó 9% |
+| Ngưỡng DTI | 36% | 43% | 50% |
+| Lệ phí trước bạ | 0,5% | 0,5% | 0,5% |
+| Giá nhà từ mô hình | mức cao | mức giữa | mức thấp |
+
+Nguồn và ghi chú của từng con số nằm trong file CSV. Dòng ghi `assumed` là giả định của
+nhóm, không phải dự báo.
+
+1. **Tài chính người dùng:** thu nhập, chi tiêu và tiết kiệm ban đầu do người dùng nhập,
+   giống nhau ở cả 3 kịch bản.
+2. **Lệ phí trước bạ:** 0,5% × giá nhà lúc bắt đầu (Nghị định 10/2022/NĐ-CP, Điều 8).
+   Chưa tính các chi phí mua nhà khác.
+3. **Giá cao/thấp của mô hình** không phải khoảng tin cậy, chỉ dùng để phân tích kịch bản
+   (theo `README_ML_FINAL.md`).
+4. **Cách trả nợ** không thuộc kịch bản: mặc định trả góp đều, đổi được bằng `overrides`.
+5. Kết quả là ước tính theo giả định, không phải ngày mua nhà chắc chắn hay cam kết duyệt
+   vay của ngân hàng.
+
+Ví dụ: nhập tay giá 3 tỷ, thu nhập 50 triệu, chi tiêu 15 triệu, tiết kiệm 200 triệu.
+
+| Mốc | Thận trọng | Cơ sở | Lạc quan |
+|---|---|---|---|
+| Đủ tiền trả trước | tháng 35 | tháng 21 | tháng 12 |
+| Vay được và trả nổi | không, đủ tiền mặt trước (`cash_first`) | tháng 21 | tháng 12 |
+| Đủ tiền mua tiền mặt | tháng 161 | tháng 71 | tháng 58 |
+
 ## Chạy kiểm thử
 
 Từ thư mục gốc của repository (PowerShell):
@@ -119,4 +168,5 @@ Từ thư mục gốc của repository (PowerShell):
 $env:PYTHONUTF8=1
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_simulation*.py" -v
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_mortgage.py" -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_scenarios.py" -v
 ```
