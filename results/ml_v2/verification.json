@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "rows_development": 8840,
+  "rows_retrospective": 2211,
+  "model_reload": true,
+  "model_sha256": "5497396bf530d40451e8afd279793373798b80f7393fb961c74ab3a1ea218c4f",
+  "metrics": {
+    "n": 2211,
+    "mae_vnd": 1265005747.6460578,
+    "rmse_vnd": 2742588987.3441467,
+    "r2": 0.8645173988314675,
+    "mape_pct": 14.471518555826021,
+    "bias_vnd": -205713159.02097428,
+    "median_ae_vnd": 625381098.3371773
+  }
+}

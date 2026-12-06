@@ -128,3 +128,14 @@ Khi cập nhật dữ liệu, chạy lại notebook và cập nhật `reports/ed
 ## Machine Learning & Evaluation — Member 5
 
 See [README_ML.md](README_ML.md) for training, evaluation and inference instructions.
+
+## Final Machine Learning Model
+
+- Deployment model: LightGBM (M5-v2).
+- Target: log-transformed apartment unit price.
+- Original benchmark: Random Forest (M5-v1).
+- Integration API: src.modeling_v2.predict.
+- Model artifact: models/v2/lightgbm_model.txt.
+
+See [README_ML_FINAL.md](README_ML_FINAL.md)
+for reproduction, evaluation limitations and Member 6 integration.

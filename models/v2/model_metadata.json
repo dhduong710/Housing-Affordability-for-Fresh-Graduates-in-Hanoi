@@ -1,0 +1,719 @@
+{
+  "category_levels": {
+    "district_normalized": [
+      "Ba Đình",
+      "Bắc Từ Liêm",
+      "Chương Mỹ",
+      "Cầu Giấy",
+      "Gia Lâm",
+      "Hai Bà Trưng",
+      "Hoài Đức",
+      "Hoàn Kiếm",
+      "Hoàng Mai",
+      "Hà Đông",
+      "Long Biên",
+      "Mê Linh",
+      "Nam Từ Liêm",
+      "Sóc Sơn",
+      "Thanh Oai",
+      "Thanh Trì",
+      "Thanh Xuân",
+      "Thạch Thất",
+      "Tây Hồ",
+      "Đan Phượng",
+      "Đông Anh",
+      "Đống Đa"
+    ],
+    "location_key": [
+      "Ba Đình | Ba Đình mới",
+      "Ba Đình | Giảng Võ mới",
+      "Ba Đình | Ngọc Hà mới",
+      "Ba Đình | Ô Chợ Dừa mới",
+      "Bắc Từ Liêm | Nghĩa Đô mới",
+      "Bắc Từ Liêm | Phú Diễn mới",
+      "Bắc Từ Liêm | Phú Thượng mới",
+      "Bắc Từ Liêm | Thượng Cát mới",
+      "Bắc Từ Liêm | Xuân Đỉnh mới",
+      "Bắc Từ Liêm | Đông Ngạc mới",
+      "Chương Mỹ | Chương Mỹ mới",
+      "Cầu Giấy | Cầu Giấy mới",
+      "Cầu Giấy | Nghĩa Đô mới",
+      "Cầu Giấy | Phú Diễn mới",
+      "Cầu Giấy | Tây Hồ mới",
+      "Cầu Giấy | Từ Liêm mới",
+      "Cầu Giấy | Yên Hòa mới",
+      "Cầu Giấy | Đại Mỗ mới",
+      "Gia Lâm | Gia Lâm mới",
+      "Gia Lâm | Thuận An mới",
+      "Hai Bà Trưng | Bạch Mai mới",
+      "Hai Bà Trưng | Hai Bà Trưng mới",
+      "Hai Bà Trưng | Hồng Hà mới",
+      "Hai Bà Trưng | Tương Mai mới",
+      "Hai Bà Trưng | Vĩnh Tuy mới",
+      "Hoài Đức | An Khánh mới",
+      "Hoài Đức | Hoài Đức mới",
+      "Hoài Đức | Sơn Đồng mới",
+      "Hoàn Kiếm | Cửa Nam mới",
+      "Hoàn Kiếm | Hoàn Kiếm mới",
+      "Hoàng Mai | Hoàng Liệt mới",
+      "Hoàng Mai | Hoàng Mai mới",
+      "Hoàng Mai | Lĩnh Nam mới",
+      "Hoàng Mai | Phương Liệt mới",
+      "Hoàng Mai | Tương Mai mới",
+      "Hoàng Mai | Vĩnh Hưng mới",
+      "Hoàng Mai | Vĩnh Tuy mới",
+      "Hoàng Mai | Yên Sở mới",
+      "Hoàng Mai | Định Công mới",
+      "Hà Đông | Bình Minh mới",
+      "Hà Đông | Dương Nội mới",
+      "Hà Đông | Hà Đông mới",
+      "Hà Đông | Kiến Hưng mới",
+      "Hà Đông | Phú Lương mới",
+      "Hà Đông | Thanh Liệt mới",
+      "Hà Đông | Yên Nghĩa mới",
+      "Hà Đông | Đại Mỗ mới",
+      "Long Biên | Bồ Đề mới",
+      "Long Biên | Gia Lâm mới",
+      "Long Biên | Hồng Hà mới",
+      "Long Biên | Long Biên mới",
+      "Long Biên | Phúc Lợi mới",
+      "Long Biên | Việt Hưng mới",
+      "Mê Linh | Mê Linh mới",
+      "Mê Linh | Quang Minh mới",
+      "Nam Từ Liêm | Cầu Giấy mới",
+      "Nam Từ Liêm | Hà Đông mới",
+      "Nam Từ Liêm | Thanh Xuân mới",
+      "Nam Từ Liêm | Tây Mỗ mới",
+      "Nam Từ Liêm | Từ Liêm mới",
+      "Nam Từ Liêm | Xuân Phương mới",
+      "Nam Từ Liêm | Yên Hòa mới",
+      "Nam Từ Liêm | Đại Mỗ mới",
+      "Sóc Sơn | Nội Bài mới",
+      "Thanh Oai | Bình Minh mới",
+      "Thanh Trì | Hoàng Liệt mới",
+      "Thanh Trì | Hà Đông mới",
+      "Thanh Trì | Kiến Hưng mới",
+      "Thanh Trì | Thanh Liệt mới",
+      "Thanh Trì | Thanh Trì mới",
+      "Thanh Trì | Yên Sở mới",
+      "Thanh Trì | Đại Thanh mới",
+      "Thanh Xuân | Khương Đình mới",
+      "Thanh Xuân | Phương Liệt mới",
+      "Thanh Xuân | Thanh Liệt mới",
+      "Thanh Xuân | Thanh Xuân mới",
+      "Thanh Xuân | Yên Hòa mới",
+      "Thạch Thất | Hòa Lạc mới",
+      "Thạch Thất | Yên Xuân mới",
+      "Tây Hồ | Hồng Hà mới",
+      "Tây Hồ | Nghĩa Đô mới",
+      "Tây Hồ | Phú Thượng mới",
+      "Tây Hồ | Tây Hồ mới",
+      "Tây Hồ | Xuân Đỉnh mới",
+      "Đan Phượng | Ô Diên mới",
+      "Đông Anh | Phúc Thịnh mới",
+      "Đông Anh | Thiên Lộc mới",
+      "Đông Anh | Vĩnh Thanh mới",
+      "Đông Anh | Đông Anh mới",
+      "Đống Đa | Bạch Mai mới",
+      "Đống Đa | Giảng Võ mới",
+      "Đống Đa | Kim Liên mới",
+      "Đống Đa | Láng mới",
+      "Đống Đa | Văn Miếu-Quốc Tử Giám mới",
+      "Đống Đa | Ô Chợ Dừa mới",
+      "Đống Đa | Đống Đa mới"
+    ]
+  },
+  "model_version": "M5-v2",
+  "model_sha256": "5497396bf530d40451e8afd279793373798b80f7393fb961c74ab3a1ea218c4f",
+  "dataset_version": "dq-release-2026-12-03-v1",
+  "dataset_sha256": "68aa055b325e06dbd627aaaa0f92174baec8dcdb070a762110be8f00622833fc",
+  "split_sha256": "846edff256095386c81a8dc7a426274ad5ad95ba5fee47abe7b8a35170feebc7",
+  "selection_sha256": "6a916bc6a0064b5d5d071e7d0acf122a25e151f1ba04f013adae43865ed26c93",
+  "lightgbm_version": "4.6.0",
+  "python_version": "3.12.4",
+  "target": "log(price_vnd / 1e6 / area_m2)",
+  "unit": "VND",
+  "development_rows": 8840,
+  "locations": {
+    "Ba Đình": {
+      "Ba Đình mới": {
+        "n": 28,
+        "area_min": 35.0,
+        "area_max": 500.0
+      },
+      "Giảng Võ mới": {
+        "n": 69,
+        "area_min": 45.0,
+        "area_max": 342.0
+      },
+      "Ngọc Hà mới": {
+        "n": 61,
+        "area_min": 28.0,
+        "area_max": 429.8
+      },
+      "Ô Chợ Dừa mới": {
+        "n": 16,
+        "area_min": 83.0,
+        "area_max": 281.6
+      }
+    },
+    "Bắc Từ Liêm": {
+      "Nghĩa Đô mới": {
+        "n": 32,
+        "area_min": 43.0,
+        "area_max": 120.0
+      },
+      "Phú Diễn mới": {
+        "n": 177,
+        "area_min": 47.0,
+        "area_max": 172.0
+      },
+      "Phú Thượng mới": {
+        "n": 141,
+        "area_min": 36.0,
+        "area_max": 207.0
+      },
+      "Thượng Cát mới": {
+        "n": 1,
+        "area_min": 32.0,
+        "area_max": 32.0
+      },
+      "Xuân Đỉnh mới": {
+        "n": 176,
+        "area_min": 54.0,
+        "area_max": 442.0
+      },
+      "Đông Ngạc mới": {
+        "n": 56,
+        "area_min": 36.0,
+        "area_max": 156.4
+      }
+    },
+    "Chương Mỹ": {
+      "Chương Mỹ mới": {
+        "n": 1,
+        "area_min": 49.3,
+        "area_max": 49.3
+      }
+    },
+    "Cầu Giấy": {
+      "Cầu Giấy mới": {
+        "n": 454,
+        "area_min": 37.41,
+        "area_max": 386.0
+      },
+      "Nghĩa Đô mới": {
+        "n": 81,
+        "area_min": 31.2,
+        "area_max": 240.0
+      },
+      "Phú Diễn mới": {
+        "n": 30,
+        "area_min": 64.19,
+        "area_max": 153.0
+      },
+      "Tây Hồ mới": {
+        "n": 20,
+        "area_min": 95.0,
+        "area_max": 241.0
+      },
+      "Từ Liêm mới": {
+        "n": 6,
+        "area_min": 65.0,
+        "area_max": 80.0
+      },
+      "Yên Hòa mới": {
+        "n": 320,
+        "area_min": 33.0,
+        "area_max": 300.0
+      },
+      "Đại Mỗ mới": {
+        "n": 41,
+        "area_min": 87.0,
+        "area_max": 230.0
+      }
+    },
+    "Gia Lâm": {
+      "Gia Lâm mới": {
+        "n": 426,
+        "area_min": 25.0,
+        "area_max": 177.5
+      },
+      "Thuận An mới": {
+        "n": 3,
+        "area_min": 48.0,
+        "area_max": 70.0
+      }
+    },
+    "Hai Bà Trưng": {
+      "Bạch Mai mới": {
+        "n": 35,
+        "area_min": 24.0,
+        "area_max": 178.0
+      },
+      "Hai Bà Trưng mới": {
+        "n": 31,
+        "area_min": 25.0,
+        "area_max": 318.0
+      },
+      "Hồng Hà mới": {
+        "n": 1,
+        "area_min": 120.0,
+        "area_max": 120.0
+      },
+      "Tương Mai mới": {
+        "n": 43,
+        "area_min": 48.0,
+        "area_max": 140.0
+      },
+      "Vĩnh Tuy mới": {
+        "n": 163,
+        "area_min": 45.0,
+        "area_max": 242.0
+      }
+    },
+    "Hoài Đức": {
+      "An Khánh mới": {
+        "n": 159,
+        "area_min": 28.0,
+        "area_max": 104.0
+      },
+      "Hoài Đức mới": {
+        "n": 47,
+        "area_min": 69.0,
+        "area_max": 145.0
+      },
+      "Sơn Đồng mới": {
+        "n": 71,
+        "area_min": 60.0,
+        "area_max": 178.0
+      }
+    },
+    "Hoàn Kiếm": {
+      "Cửa Nam mới": {
+        "n": 11,
+        "area_min": 35.0,
+        "area_max": 300.0
+      },
+      "Hoàn Kiếm mới": {
+        "n": 12,
+        "area_min": 35.0,
+        "area_max": 85.0
+      }
+    },
+    "Hoàng Mai": {
+      "Hoàng Liệt mới": {
+        "n": 363,
+        "area_min": 35.0,
+        "area_max": 140.0
+      },
+      "Hoàng Mai mới": {
+        "n": 65,
+        "area_min": 34.0,
+        "area_max": 180.0
+      },
+      "Lĩnh Nam mới": {
+        "n": 208,
+        "area_min": 34.0,
+        "area_max": 240.5
+      },
+      "Phương Liệt mới": {
+        "n": 46,
+        "area_min": 45.0,
+        "area_max": 126.0
+      },
+      "Tương Mai mới": {
+        "n": 226,
+        "area_min": 40.0,
+        "area_max": 143.0
+      },
+      "Vĩnh Hưng mới": {
+        "n": 26,
+        "area_min": 62.0,
+        "area_max": 100.0
+      },
+      "Vĩnh Tuy mới": {
+        "n": 56,
+        "area_min": 53.0,
+        "area_max": 200.0
+      },
+      "Yên Sở mới": {
+        "n": 35,
+        "area_min": 53.0,
+        "area_max": 150.0
+      },
+      "Định Công mới": {
+        "n": 68,
+        "area_min": 45.0,
+        "area_max": 175.0
+      }
+    },
+    "Hà Đông": {
+      "Bình Minh mới": {
+        "n": 5,
+        "area_min": 50.2,
+        "area_max": 67.0
+      },
+      "Dương Nội mới": {
+        "n": 211,
+        "area_min": 54.0,
+        "area_max": 345.79
+      },
+      "Hà Đông mới": {
+        "n": 435,
+        "area_min": 43.0,
+        "area_max": 405.0
+      },
+      "Kiến Hưng mới": {
+        "n": 162,
+        "area_min": 40.0,
+        "area_max": 168.0
+      },
+      "Phú Lương mới": {
+        "n": 14,
+        "area_min": 49.0,
+        "area_max": 70.0
+      },
+      "Thanh Liệt mới": {
+        "n": 37,
+        "area_min": 53.0,
+        "area_max": 154.0
+      },
+      "Yên Nghĩa mới": {
+        "n": 23,
+        "area_min": 49.0,
+        "area_max": 112.0
+      },
+      "Đại Mỗ mới": {
+        "n": 26,
+        "area_min": 46.0,
+        "area_max": 500.0
+      }
+    },
+    "Long Biên": {
+      "Bồ Đề mới": {
+        "n": 127,
+        "area_min": 31.62,
+        "area_max": 500.0
+      },
+      "Gia Lâm mới": {
+        "n": 2,
+        "area_min": 54.0,
+        "area_max": 128.0
+      },
+      "Hồng Hà mới": {
+        "n": 27,
+        "area_min": 65.0,
+        "area_max": 475.0
+      },
+      "Long Biên mới": {
+        "n": 15,
+        "area_min": 55.0,
+        "area_max": 160.0
+      },
+      "Phúc Lợi mới": {
+        "n": 195,
+        "area_min": 34.0,
+        "area_max": 320.0
+      },
+      "Việt Hưng mới": {
+        "n": 110,
+        "area_min": 43.0,
+        "area_max": 156.0
+      }
+    },
+    "Mê Linh": {
+      "Mê Linh mới": {
+        "n": 3,
+        "area_min": 70.0,
+        "area_max": 70.0
+      },
+      "Quang Minh mới": {
+        "n": 2,
+        "area_min": 58.0,
+        "area_max": 69.0
+      }
+    },
+    "Nam Từ Liêm": {
+      "Cầu Giấy mới": {
+        "n": 103,
+        "area_min": 44.0,
+        "area_max": 385.0
+      },
+      "Hà Đông mới": {
+        "n": 36,
+        "area_min": 73.0,
+        "area_max": 320.0
+      },
+      "Thanh Xuân mới": {
+        "n": 24,
+        "area_min": 56.0,
+        "area_max": 135.0
+      },
+      "Tây Mỗ mới": {
+        "n": 419,
+        "area_min": 25.0,
+        "area_max": 211.7
+      },
+      "Từ Liêm mới": {
+        "n": 602,
+        "area_min": 41.0,
+        "area_max": 500.0
+      },
+      "Xuân Phương mới": {
+        "n": 45,
+        "area_min": 52.0,
+        "area_max": 116.0
+      },
+      "Yên Hòa mới": {
+        "n": 10,
+        "area_min": 107.0,
+        "area_max": 160.0
+      },
+      "Đại Mỗ mới": {
+        "n": 240,
+        "area_min": 25.0,
+        "area_max": 500.0
+      }
+    },
+    "Sóc Sơn": {
+      "Nội Bài mới": {
+        "n": 1,
+        "area_min": 50.0,
+        "area_max": 50.0
+      }
+    },
+    "Thanh Oai": {
+      "Bình Minh mới": {
+        "n": 2,
+        "area_min": 65.0,
+        "area_max": 71.63
+      }
+    },
+    "Thanh Trì": {
+      "Hoàng Liệt mới": {
+        "n": 67,
+        "area_min": 46.81,
+        "area_max": 144.0
+      },
+      "Hà Đông mới": {
+        "n": 7,
+        "area_min": 62.0,
+        "area_max": 89.0
+      },
+      "Kiến Hưng mới": {
+        "n": 1,
+        "area_min": 72.0,
+        "area_max": 72.0
+      },
+      "Thanh Liệt mới": {
+        "n": 63,
+        "area_min": 55.0,
+        "area_max": 190.0
+      },
+      "Thanh Trì mới": {
+        "n": 102,
+        "area_min": 50.0,
+        "area_max": 223.0
+      },
+      "Yên Sở mới": {
+        "n": 3,
+        "area_min": 63.0,
+        "area_max": 103.0
+      },
+      "Đại Thanh mới": {
+        "n": 13,
+        "area_min": 42.0,
+        "area_max": 104.0
+      }
+    },
+    "Thanh Xuân": {
+      "Khương Đình mới": {
+        "n": 159,
+        "area_min": 35.0,
+        "area_max": 300.0
+      },
+      "Phương Liệt mới": {
+        "n": 102,
+        "area_min": 26.0,
+        "area_max": 165.0
+      },
+      "Thanh Liệt mới": {
+        "n": 21,
+        "area_min": 40.0,
+        "area_max": 145.0
+      },
+      "Thanh Xuân mới": {
+        "n": 461,
+        "area_min": 25.0,
+        "area_max": 230.0
+      },
+      "Yên Hòa mới": {
+        "n": 126,
+        "area_min": 39.6,
+        "area_max": 210.0
+      }
+    },
+    "Thạch Thất": {
+      "Hòa Lạc mới": {
+        "n": 15,
+        "area_min": 55.0,
+        "area_max": 87.4
+      },
+      "Yên Xuân mới": {
+        "n": 2,
+        "area_min": 37.0,
+        "area_max": 56.0
+      }
+    },
+    "Tây Hồ": {
+      "Hồng Hà mới": {
+        "n": 6,
+        "area_min": 69.79,
+        "area_max": 168.1
+      },
+      "Nghĩa Đô mới": {
+        "n": 20,
+        "area_min": 59.8,
+        "area_max": 110.0
+      },
+      "Phú Thượng mới": {
+        "n": 258,
+        "area_min": 45.0,
+        "area_max": 498.0
+      },
+      "Tây Hồ mới": {
+        "n": 229,
+        "area_min": 31.0,
+        "area_max": 500.0
+      },
+      "Xuân Đỉnh mới": {
+        "n": 100,
+        "area_min": 46.0,
+        "area_max": 229.0
+      }
+    },
+    "Đan Phượng": {
+      "Ô Diên mới": {
+        "n": 57,
+        "area_min": 44.0,
+        "area_max": 162.0
+      }
+    },
+    "Đông Anh": {
+      "Phúc Thịnh mới": {
+        "n": 4,
+        "area_min": 32.0,
+        "area_max": 46.0
+      },
+      "Thiên Lộc mới": {
+        "n": 11,
+        "area_min": 48.7,
+        "area_max": 67.0
+      },
+      "Vĩnh Thanh mới": {
+        "n": 1,
+        "area_min": 55.0,
+        "area_max": 55.0
+      },
+      "Đông Anh mới": {
+        "n": 76,
+        "area_min": 27.0,
+        "area_max": 198.6
+      }
+    },
+    "Đống Đa": {
+      "Bạch Mai mới": {
+        "n": 1,
+        "area_min": 100.0,
+        "area_max": 100.0
+      },
+      "Giảng Võ mới": {
+        "n": 87,
+        "area_min": 47.0,
+        "area_max": 347.0
+      },
+      "Kim Liên mới": {
+        "n": 24,
+        "area_min": 25.0,
+        "area_max": 267.0
+      },
+      "Láng mới": {
+        "n": 73,
+        "area_min": 30.0,
+        "area_max": 370.0
+      },
+      "Văn Miếu-Quốc Tử Giám mới": {
+        "n": 1,
+        "area_min": 80.0,
+        "area_max": 80.0
+      },
+      "Ô Chợ Dừa mới": {
+        "n": 35,
+        "area_min": 30.0,
+        "area_max": 403.3
+      },
+      "Đống Đa mới": {
+        "n": 34,
+        "area_min": 25.0,
+        "area_max": 120.0
+      }
+    }
+  },
+  "area_range_m2": [
+    24.0,
+    500.0
+  ],
+  "room_ranges": {
+    "bedrooms": [
+      1.0,
+      9.0
+    ],
+    "bathrooms": [
+      1.0,
+      6.0
+    ]
+  },
+  "cv_metrics": {
+    "n": 8840,
+    "mae_vnd": 1253616999.5395768,
+    "rmse_vnd": 2680910911.173117,
+    "r2": 0.8623673412509314,
+    "mape_pct": 14.760673616337677,
+    "bias_vnd": -170538212.29524085,
+    "median_ae_vnd": 652790420.2552977
+  },
+  "retrospective_test_metrics": {
+    "n": 2211,
+    "mae_vnd": 1265005747.6460578,
+    "rmse_vnd": 2742588987.3441467,
+    "r2": 0.8645173988314675,
+    "mape_pct": 14.471518555826021,
+    "bias_vnd": -205713159.02097428,
+    "median_ae_vnd": 625381098.3371773
+  },
+  "sensitivity_ratios": {
+    "lt3": {
+      "n": 412,
+      "q10": 0.8300676912020322,
+      "q90": 1.2660326057143032
+    },
+    "3to5": {
+      "n": 2444,
+      "q10": 0.808449795542169,
+      "q90": 1.2607182520598126
+    },
+    "5to10": {
+      "n": 4359,
+      "q10": 0.8105287068333964,
+      "q90": 1.231951832525872
+    },
+    "ge10": {
+      "n": 1625,
+      "q10": 0.7442007056915902,
+      "q90": 1.322168010894551
+    }
+  },
+  "evaluation_scope": "Reused old holdout; retrospective only. No new independent test.",
+  "source_qa": "Provisional upstream source QA; single snapshot asking prices."
+}
