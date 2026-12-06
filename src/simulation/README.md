@@ -1,4 +1,4 @@
-# Mô phỏng mua nhà bằng tiền mặt
+# Mô phỏng mua nhà: tiền mặt và vay ngân hàng
 
 Module `financial_simulator.py` ước tính sau bao nhiêu tháng tiết kiệm thì đủ
 tiền mua một căn nhà, không vay ngân hàng.
@@ -56,8 +56,60 @@ mọi tham số tùy chọn bằng 0, và mở rộng thêm:
 - cộng phí giao dịch vào mục tiêu cần đạt;
 - trả về lịch sử từng tháng để vẽ biểu đồ.
 
-Chưa mô phỏng: vay ngân hàng, lạm phát chi tiêu, thuế, biến động lãi suất, và giá nhà
-từ mô hình ML (sẽ nối ở bước sau).
+Vay ngân hàng được mô phỏng riêng trong `mortgage.py` (xem phần dưới). Chưa mô phỏng:
+lạm phát chi tiêu, thuế, bảo hiểm, và giá nhà từ mô hình ML (sẽ nối ở bước sau).
+
+## Mua nhà có vay ngân hàng (`mortgage.py`)
+
+- `monthly_payment(principal, annual_rate, months)`: khoản trả góp đều mỗi tháng.
+- `build_repayment_schedule(principal, rate_schedule, months, method)`: lịch trả nợ
+  từng tháng (`payment`, `interest`, `principal`, `balance`).
+- `simulate_home_purchase(...)`: nhận các tham số của `simulate_cash_purchase` và thêm
+  thông tin khoản vay, trả về 3 mốc thời gian, chi tiết khoản vay và lịch sử tiết kiệm.
+
+### Tham số thêm
+
+| Tham số | Ý nghĩa | Mặc định |
+|---|---|---|
+| `down_payment_ratio` | Tỷ lệ trả trước trên giá nhà, trong (0, 1] | bắt buộc |
+| `loan_term_months` | Kỳ hạn vay (tháng) | bắt buộc |
+| `rate_schedule` | Lịch lãi suất năm theo giai đoạn, ví dụ `[(12, 0.065), (None, 0.10)]` | bắt buộc |
+| `repayment_method` | `"annuity"` (trả góp đều) hoặc `"declining"` (dư nợ giảm dần) | `"annuity"` |
+| `max_dti` | Ngưỡng nợ trên thu nhập: khoản trả cao nhất / thu nhập tháng | 0.43 |
+| `min_monthly_buffer` | Tiền tối thiểu còn lại mỗi tháng sau chi tiêu và trả nợ (VND) | 0 |
+
+### Công thức và giả định
+
+1. **Trả góp đều (annuity):** A = L × r / [1 − (1 + r)^(−n)], với r = lãi năm / 12;
+   nếu r = 0 thì A = L / n. Ví dụ vay 2,1 tỷ, 20 năm, 9%/năm: khoảng 18.894.245 VND/tháng.
+2. **Dư nợ giảm dần (declining):** gốc trả đều L / n mỗi tháng, lãi tính trên dư nợ còn
+   lại, nên (khi lãi không đổi) tháng đầu trả nhiều nhất. Theo Vietnamnet (13/03/2026), các ngân hàng thường
+   dùng cách này. Cùng ví dụ: tháng đầu 24.500.000, tháng cuối 8.815.625 VND.
+3. **Lãi theo giai đoạn:** lãi ưu đãi áp dụng trong số tháng đã khai báo; lãi của giai
+   đoạn cuối kéo dài đến hết kỳ hạn. Với annuity, khi lãi đổi thì khoản trả được tính
+   lại theo dư nợ và số tháng còn lại (ví dụ trên với 6,5% trong 12 tháng rồi 10%:
+   15.657.036 → 20.086.927 VND/tháng).
+4. **Làm tròn:** lãi và khoản trả làm tròn đến 1 VND (ROUND_HALF_UP). Tháng cuối trả nốt
+   phần chênh lệch để dư nợ về đúng 0.
+5. **Ba mốc thời gian:**
+   - `cash`: đủ tiền mua bằng tiền mặt (giá + phí), giống `simulate_cash_purchase`.
+   - `down_payment`: đủ tiền trả trước (tỷ lệ trả trước × giá tháng đó + phí).
+   - `affordable_loan`: đã đủ trả trước, **và** khoản trả cao nhất của cả kỳ vay (tính
+     cả sau khi hết ưu đãi) ≤ `max_dti` × thu nhập tháng đó, **và** thu nhập − chi tiêu
+     − khoản trả cao nhất ≥ `min_monthly_buffer`.
+6. **Thận trọng về thu nhập:** khả năng trả nợ được kiểm tra bằng thu nhập ở tháng mua,
+   không tính trước các lần tăng lương sau này.
+7. **Trạng thái mốc vay:** `reached` (đạt), `cash_first` (đủ tiền mua tiền mặt trước khi
+   vay được, nên không cần vay), `not_reached` (không đạt trong `max_months`).
+8. **Giá trị khoản vay:** khoản vay = giá nhà − tiền trả trước. Mô hình chưa tính giá định
+   giá của ngân hàng, hạn mức tối đa, phí trả nợ trước hạn, thuế và bảo hiểm.
+
+### Nguồn tham khảo ngưỡng DTI
+
+Không tìm thấy quy định của Ngân hàng Nhà nước về trần DTI cho vay mua nhà cá nhân.
+Mức mặc định 43% lấy theo VPBank (DTI trên 43% phải bổ sung hồ sơ); 36% là mức
+"năng lực tài chính tốt" theo VPBank; 50% là mức tối đa chuyên gia khuyên trên báo
+Tiền Phong (04/10/2026). Đây là giả định, có thể chỉnh khi chạy kịch bản.
 
 ## Chạy kiểm thử
 
@@ -66,4 +118,5 @@ Từ thư mục gốc của repository (PowerShell):
 ```powershell
 $env:PYTHONUTF8=1
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_simulation*.py" -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_mortgage.py" -v
 ```
