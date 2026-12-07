@@ -6,3 +6,4 @@
 data/raw/** -text
 *.csv -text
 
+models/v2/*.txt -text
