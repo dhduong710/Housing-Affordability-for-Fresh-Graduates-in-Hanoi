@@ -139,3 +139,58 @@ See [README_ML.md](README_ML.md) for training, evaluation and inference instruct
 
 See [README_ML_FINAL.md](README_ML_FINAL.md)
 for reproduction, evaluation limitations and Member 6 integration.
+
+## Simulation & App — Member 6
+
+Ước tính sau bao lâu một người mới đi làm vay mua được (hoặc mua thẳng) một căn hộ ở Hà Nội,
+theo 3 kịch bản: thận trọng, cơ sở, lạc quan. Giá căn hộ lấy từ mô hình M5-v2
+(`src.modeling_v2.predict`) hoặc do người dùng tự nhập.
+
+### Cài đặt và chạy app (Python 3.12, PowerShell)
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-ml.txt -r requirements-ml-v2.txt -r requirements-app.txt
+$env:PYTHONUTF8=1
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+App mở ở http://localhost:8501. Ảnh chụp: [trang mặc định](results/m6/m6_app_overview.png),
+[giá nhập tay](results/m6/m6_app_manual_price.png).
+
+### Kiểm thử
+
+```powershell
+$env:PYTHONUTF8=1
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_simulation*.py" -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_mortgage.py" -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_scenarios.py" -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_dashboard.py" -v
+```
+
+`test_dashboard.py` chạy thử app không cần trình duyệt: mô hình → 3 kịch bản → trang kết quả,
+nhập giá tay, và khi mô hình lỗi thì app báo lỗi rồi chuyển sang ô nhập giá tay.
+
+### File chính
+
+```text
+src/simulation/financial_simulator.py  # Tiết kiệm đến khi đủ tiền mua thẳng
+src/simulation/mortgage.py             # Trả trước, vay ngân hàng, DTI, lãi ưu đãi rồi thả nổi
+src/simulation/scenarios.py            # 3 kịch bản, đọc config/simulation_scenarios.csv
+src/simulation/dashboard.py            # Định dạng số, bảng và biểu đồ cho app
+src/simulation/README.md               # Công thức, giả định và nguồn số liệu
+app.py, .streamlit/config.toml         # App Streamlit và giao diện
+requirements-app.txt                   # streamlit, altair
+```
+
+### Giới hạn
+
+- Kết quả là kịch bản theo giả định, không phải ngày mua chắc chắn hay cam kết cho vay của ngân hàng.
+- Giá từ mô hình là giá rao bán, không phải giá giao dịch; app hiện sai số của mô hình. Mức giá
+  thấp/cao chỉ để chạy kịch bản, không phải khoảng tin cậy.
+- Tăng lương, tăng giá nhà, tỷ lệ trả trước, lãi sau ưu đãi và ngưỡng DTI là giả định của nhóm;
+  lãi ưu đãi và lệ phí trước bạ là số quan sát. Mỗi số ghi rõ loại và nguồn trong
+  `config/simulation_scenarios.csv`. Chưa có `financial_assumptions.csv` của M2.
+- Thu nhập và chi tiêu giữ nguyên giữa 3 kịch bản; chi tiêu chưa tính lạm phát. Chỉ tính lệ phí
+  trước bạ 0,5%; chưa tính thuế, bảo hiểm, phí khác, hạn mức và định giá của ngân hàng.
+- Trên Windows cần `$env:PYTHONUTF8=1` trước khi chạy, vì mô hình đọc file JSON theo bảng mã mặc định.

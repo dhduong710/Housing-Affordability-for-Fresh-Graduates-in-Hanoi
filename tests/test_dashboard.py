@@ -4,6 +4,7 @@ import importlib.util
 import tomllib
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from src.simulation.dashboard import (
     SCENARIO_COLORS,
@@ -194,6 +195,22 @@ class AppSmokeTests(unittest.TestCase):
         self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
         loan_values = [m.value for m in app.metric if m.label == "Vay được và trả nổi"]
         self.assertEqual(loan_values, ["Không", "1 năm 9 tháng", "1 năm"])
+
+    def test_app_falls_back_to_manual_price_when_model_fails(self):
+        import streamlit as st
+        from streamlit.testing.v1 import AppTest
+
+        st.cache_resource.clear()
+        broken = mock.Mock(side_effect=ValueError("Model hash mismatch"))
+        with mock.patch("src.modeling_v2.predict.load_bundle", broken):
+            app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+        st.cache_resource.clear()
+        self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
+        self.assertEqual(len(app.error), 1)
+        self.assertIn("Model hash mismatch", app.error[0].value)
+        self.assertEqual(app.number_input(key="manual_price").value, 3.0)
+        prices = [m.value for m in app.metric if m.label == "Giá bạn nhập"]
+        self.assertEqual(prices, ["3,00 tỷ"])
 
 
 if __name__ == "__main__":
