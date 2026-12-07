@@ -12,6 +12,7 @@ tmp/
 !/reports/housing_collection.md
 !/reports/jobs_collection.md
 !/reports/mortgage_products.docx
+!/reports/simulation_app.md
 !/reports/preprocessing/
 
 data/requests_experiment/

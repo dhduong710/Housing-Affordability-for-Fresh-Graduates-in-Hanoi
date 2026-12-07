@@ -144,7 +144,9 @@ for reproduction, evaluation limitations and Member 6 integration.
 
 Ước tính sau bao lâu một người mới đi làm vay mua được (hoặc mua thẳng) một căn hộ ở Hà Nội,
 theo 3 kịch bản: thận trọng, cơ sở, lạc quan. Giá căn hộ lấy từ mô hình M5-v2
-(`src.modeling_v2.predict`) hoặc do người dùng tự nhập.
+(`src.modeling_v2.predict`) hoặc do người dùng tự nhập. Người dùng tự chỉnh được giả định của
+kịch bản cơ sở và so sánh các quận. Báo cáo phần M6 (trả lời RQ4, RQ5):
+[reports/simulation_app.md](reports/simulation_app.md).
 
 ### Cài đặt và chạy app (Python 3.12, PowerShell)
 
@@ -156,7 +158,8 @@ $env:PYTHONUTF8=1
 ```
 
 App mở ở http://localhost:8501. Ảnh chụp: [trang mặc định](results/m6/m6_app_overview.png),
-[giá nhập tay](results/m6/m6_app_manual_price.png).
+[giá nhập tay](results/m6/m6_app_manual_price.png),
+[so sánh khu vực](results/m6/m6_app_districts.png).
 
 ### Kiểm thử
 
@@ -169,7 +172,8 @@ $env:PYTHONUTF8=1
 ```
 
 `test_dashboard.py` chạy thử app không cần trình duyệt: mô hình → 3 kịch bản → trang kết quả,
-nhập giá tay, và khi mô hình lỗi thì app báo lỗi rồi chuyển sang ô nhập giá tay.
+nhập giá tay, tự chỉnh giả định kịch bản cơ sở, so sánh khu vực, và khi mô hình lỗi thì app báo
+lỗi rồi chuyển sang ô nhập giá tay.
 
 ### File chính
 
@@ -188,9 +192,10 @@ requirements-app.txt                   # streamlit, altair
 - Kết quả là kịch bản theo giả định, không phải ngày mua chắc chắn hay cam kết cho vay của ngân hàng.
 - Giá từ mô hình là giá rao bán, không phải giá giao dịch; app hiện sai số của mô hình. Mức giá
   thấp/cao chỉ để chạy kịch bản, không phải khoảng tin cậy.
-- Tăng lương, tăng giá nhà, tỷ lệ trả trước, lãi sau ưu đãi và ngưỡng DTI là giả định của nhóm;
-  lãi ưu đãi và lệ phí trước bạ là số quan sát. Mỗi số ghi rõ loại và nguồn trong
-  `config/simulation_scenarios.csv`. Chưa có `financial_assumptions.csv` của M2.
+- Tăng lương, tăng giá nhà, tỷ lệ trả trước, lãi sau ưu đãi và ngưỡng DTI là giả định của nhóm
+  (người dùng chỉnh được trong app cho kịch bản cơ sở); lãi ưu đãi và lệ phí trước bạ là số
+  quan sát. Mỗi số ghi rõ loại và nguồn trong `config/simulation_scenarios.csv`. Chưa có
+  `financial_assumptions.csv` của M2.
 - Thu nhập và chi tiêu giữ nguyên giữa 3 kịch bản; chi tiêu chưa tính lạm phát. Chỉ tính lệ phí
   trước bạ 0,5%; chưa tính thuế, bảo hiểm, phí khác, hạn mức và định giá của ngân hàng.
 - Trên Windows cần `$env:PYTHONUTF8=1` trước khi chạy, vì mô hình đọc file JSON theo bảng mã mặc định.

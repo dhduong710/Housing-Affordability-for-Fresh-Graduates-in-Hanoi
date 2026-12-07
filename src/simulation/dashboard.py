@@ -10,7 +10,8 @@ from math import isfinite
 
 import pandas as pd
 
-from src.simulation.scenarios import SCENARIO_IDS, SCENARIO_LABELS
+from src.simulation.mortgage import build_repayment_schedule, simulate_home_purchase
+from src.simulation.scenarios import SCENARIO_IDS, SCENARIO_LABELS, rate_schedule
 
 UNIT_VND = {"trieu": 1_000_000, "ty": 1_000_000_000}
 
@@ -218,23 +219,215 @@ def _display_value(name: str, value) -> str:
     return text.rstrip("0").rstrip(",") + "%"
 
 
-def assumptions_frame(scenarios: dict) -> pd.DataFrame:
-    """Every scenario value with its observed/assumed label, source and notes."""
+def assumptions_frame(scenarios: dict, changed=()) -> pd.DataFrame:
+    """Every scenario value with its observed/assumed label, source and notes.
+
+    changed: base-scenario parameter names the user typed in the app (see
+    with_base_inputs); they are labelled "Bạn nhập" instead of the config source.
+    """
     rows = []
     for sid in SCENARIO_IDS:
         scenario = scenarios[sid]
         for name, value in scenario["parameters"].items():
             source = scenario["sources"].get(name, {})
+            if sid == "base" and name in changed:
+                kind, origin, notes = "Bạn nhập", "Nhập trong app", "Thay cho giá trị trong file"
+            else:
+                kind = "Quan sát" if source.get("observed/assumed") == "observed" else "Giả định"
+                origin, notes = source.get("source/date", ""), source.get("notes", "")
             rows.append(
                 {
                     "Kịch bản": SCENARIO_LABELS[sid],
                     "Tham số": PARAMETER_LABELS.get(name, name),
                     "Giá trị": _display_value(name, value),
-                    "Loại": (
-                        "Quan sát" if source.get("observed/assumed") == "observed" else "Giả định"
-                    ),
-                    "Nguồn": source.get("source/date", ""),
-                    "Ghi chú": source.get("notes", ""),
+                    "Loại": kind,
+                    "Nguồn": origin,
+                    "Ghi chú": notes,
                 }
             )
+    return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------- Inputs typed in the app
+# Base-scenario values the user can change (Project Description, section 4.4).
+BASE_INPUTS = (
+    "annual_salary_growth",
+    "annual_house_price_growth",
+    "down_payment_ratio",
+    "promo_rate",
+    "promo_months",
+    "post_promo_rate",
+    "loan_term_months",
+    "max_dti",
+)
+
+
+def from_percent(value) -> float:
+    """A percentage typed in the app as a fraction: 7.5 -> 0.075 (no float noise)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise TypeError("value must be a number")
+    if not isfinite(value) or value < 0:
+        raise ValueError("value must be finite and non-negative")
+    return float(Decimal(str(value)) / 100)
+
+
+def with_base_inputs(scenarios: dict, values: dict) -> tuple:
+    """Return (copy of scenarios with the base scenario using `values`, changed names).
+
+    values: {parameter: value} in config units, i.e. fractions for rates and
+    ratios (0.07) and whole months for promo_months and loan_term_months.
+    The conservative and optimistic scenarios stay as in the config.
+    """
+    unknown = sorted(set(values) - set(BASE_INPUTS))
+    if unknown:
+        raise ValueError(f"cannot change {unknown}")
+    result = copy.deepcopy(scenarios)
+    parameters = result["base"]["parameters"]
+    changed = []
+    for name, value in values.items():
+        if name in ("promo_months", "loan_term_months"):
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise TypeError(f"{name} must be a whole number of months")
+            if value < (0 if name == "promo_months" else 1):
+                raise ValueError(f"{name} is too small")
+        else:
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise TypeError(f"{name} must be a number")
+            if not isfinite(value) or value < 0:
+                raise ValueError(f"{name} must be finite and non-negative")
+            if name in ("down_payment_ratio", "max_dti") and not 0 < value <= 1:
+                raise ValueError(f"{name} must be in (0, 1]")
+        if value != parameters[name]:
+            changed.append(name)
+        parameters[name] = value
+    return result, changed
+
+
+# ---------------------------------------------------------------- Loan test and districts
+def highest_payment(loan_amount: int, parameters: dict, method: str = "annuity") -> int:
+    """Highest monthly payment over the whole loan (after the promotion ends)."""
+    schedule = build_repayment_schedule(
+        loan_amount, rate_schedule(parameters), parameters["loan_term_months"], method
+    )
+    return max(row["payment"] for row in schedule)
+
+
+def loan_income_needed(house_price: int, parameters: dict, method: str = "annuity") -> int:
+    """Monthly income that passes the DTI test for this price today.
+
+    = highest payment of a loan of (1 - down payment ratio) x price, divided by max_dti.
+    The down payment must still be saved; the minimum monthly buffer is not included.
+    """
+    down_payment = Decimal(house_price) * Decimal(str(parameters["down_payment_ratio"]))
+    loan = house_price - int(down_payment.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    payment = highest_payment(loan, parameters, method)
+    needed = Decimal(payment) / Decimal(str(parameters["max_dti"]))
+    return int(needed.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def simulate_base(house_price, monthly_income, monthly_expense, initial_savings, scenarios,
+                  **overrides) -> dict:
+    """Run only the base scenario, with the same arguments as run_scenarios.
+
+    Used for the district comparison, where only the base scenario is shown.
+    """
+    parameters = scenarios["base"]["parameters"]
+    fee = Decimal(house_price) * Decimal(str(parameters["transaction_fee_ratio"]))
+    arguments = {
+        "down_payment_ratio": parameters["down_payment_ratio"],
+        "loan_term_months": parameters["loan_term_months"],
+        "rate_schedule": rate_schedule(parameters),
+        "max_dti": parameters["max_dti"],
+        "transaction_fee": int(fee.quantize(Decimal(1), rounding=ROUND_HALF_UP)),
+        "annual_savings_rate": parameters["annual_savings_rate"],
+        "annual_salary_growth": parameters["annual_salary_growth"],
+        "annual_house_price_growth": parameters["annual_house_price_growth"],
+    }
+    arguments.update(overrides)
+    return simulate_home_purchase(
+        house_price, monthly_income, monthly_expense, initial_savings, **arguments
+    )
+
+
+def largest_wards(locations: dict) -> dict:
+    """{district: ward label with the most training rows}; ties go alphabetically."""
+    return {
+        district: min(wards, key=lambda ward: (-wards[ward]["n"], ward))
+        for district, wards in locations.items()
+    }
+
+
+def district_frame(rows: list, max_months: int) -> pd.DataFrame:
+    """Table of the district comparison, cheapest first.
+
+    rows: dicts with district, ward, price, selected, milestones (base scenario)
+    and income_needed.
+    """
+    table = []
+    for row in sorted(rows, key=lambda item: item["price"]):
+        milestones = row["milestones"]
+        name = row["district"] + (" (đang chọn)" if row["selected"] else "")
+        table.append(
+            {
+                "Quận/huyện": name,
+                "Phường dùng để tính": row["ward"],
+                "Giá mô hình": format_vnd(row["price"]),
+                "Đủ trả trước": short_duration(milestones["down_payment"], max_months),
+                "Vay được": short_duration(milestones["affordable_loan"], max_months),
+                "Mua thẳng": short_duration(milestones["cash"], max_months),
+                "Thu nhập cần để vay": format_vnd(row["income_needed"]),
+            }
+        )
+    return pd.DataFrame(table)
+
+
+def district_chart_frame(rows: list, max_months: int) -> pd.DataFrame:
+    """Long table for the district chart: years to the down payment and to cash.
+
+    A milestone not reached is drawn at the horizon and marked Đạt = False.
+    """
+    table = []
+    for order, row in enumerate(sorted(rows, key=lambda item: item["price"])):
+        for label, key in (("Đủ trả trước", "down_payment"), ("Mua thẳng", "cash")):
+            month = row["milestones"][key]["month"]
+            table.append(
+                {
+                    "Quận/huyện": row["district"],
+                    "Thứ tự": order,
+                    "Mốc": label,
+                    "Năm": (max_months if month is None else month) / 12,
+                    "Đạt": month is not None,
+                    "Đang chọn": row["selected"],
+                    "Thời gian": short_duration(row["milestones"][key], max_months),
+                }
+            )
+    return pd.DataFrame(table)
+
+
+def income_frame(item: dict) -> pd.DataFrame:
+    """Long table for the income chart of one scenario (million VND per month).
+
+    Lines: take-home income ("Thu nhập"), the most the DTI rule allows for
+    repayment ("Trần trả nợ" = max_dti x income) and the highest payment of a loan
+    for the house at that month's price ("Trả góp cần có"). The loan test passes
+    where the second line is at or above the third, once the down payment is saved.
+    """
+    args = item["arguments"]
+    probe = 10_000_000_000  # highest payment per VND borrowed, from a large loan
+    schedule = build_repayment_schedule(
+        probe, args["rate_schedule"], args["loan_term_months"],
+        args.get("repayment_method", "annuity"),
+    )
+    ratio = Decimal(max(row["payment"] for row in schedule)) / probe
+    loan_share = 1 - Decimal(str(args["down_payment_ratio"]))
+    dti = Decimal(str(args["max_dti"]))
+    rows = []
+    for row in item["result"]["history"][1:]:
+        year = row["month"] / 12
+        for line, value in (
+            ("Thu nhập", Decimal(row["income"])),
+            ("Trần trả nợ", dti * row["income"]),
+            ("Trả góp cần có", ratio * loan_share * row["house_price"]),
+        ):
+            rows.append({"Năm": year, "Đường": line, "Triệu VND": float(value) / 1e6})
     return pd.DataFrame(rows)

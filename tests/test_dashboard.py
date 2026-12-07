@@ -3,23 +3,34 @@
 import importlib.util
 import tomllib
 import unittest
+from decimal import Decimal
 from pathlib import Path
 from unittest import mock
 
 from src.simulation.dashboard import (
+    BASE_INPUTS,
     SCENARIO_COLORS,
     assumptions_frame,
     comparison_frame,
+    district_chart_frame,
+    district_frame,
     duration_text,
     format_months,
     format_percent,
     format_vnd,
+    from_percent,
     headline_parts,
+    highest_payment,
+    income_frame,
+    largest_wards,
+    loan_income_needed,
     loan_milestone_text,
     savings_frame,
     shift_post_promo_rate,
     short_duration,
+    simulate_base,
     to_vnd,
+    with_base_inputs,
     yearly_schedule_frame,
 )
 from src.simulation.scenarios import SCENARIO_IDS, load_scenarios, run_scenarios
@@ -176,6 +187,126 @@ class TableTests(unittest.TestCase):
         self.assertEqual(base.loc["Lệ phí trước bạ", "Loại"], "Quan sát")
 
 
+class BaseInputTests(unittest.TestCase):
+    """Base-scenario values typed in the app (Project Description, section 4.4)."""
+
+    def test_from_percent(self):
+        self.assertEqual(from_percent(7.5), 0.075)
+        self.assertEqual(from_percent(10.75), 0.1075)
+        self.assertEqual(from_percent(0), 0.0)
+        for bad in (-1, float("nan")):
+            with self.assertRaises(ValueError):
+                from_percent(bad)
+        with self.assertRaises(TypeError):
+            from_percent(True)
+
+    def test_app_defaults_round_trip_to_config(self):
+        # The app shows config values as percent and reads them back: nothing changes.
+        base = load_scenarios()["base"]["parameters"]
+        typed = {}
+        for name in BASE_INPUTS:
+            if name in ("promo_months", "loan_term_months"):
+                typed[name] = base[name]
+            else:
+                typed[name] = from_percent(float(Decimal(str(base[name])) * 100))
+        _, changed = with_base_inputs(load_scenarios(), typed)
+        self.assertEqual(changed, [])
+
+    def test_only_base_scenario_changes(self):
+        scenarios = load_scenarios()
+        edited, changed = with_base_inputs(
+            scenarios, {"annual_house_price_growth": 0.02, "max_dti": 0.5}
+        )
+        self.assertEqual(changed, ["annual_house_price_growth", "max_dti"])
+        self.assertEqual(edited["base"]["parameters"]["annual_house_price_growth"], 0.02)
+        self.assertEqual(edited["base"]["parameters"]["max_dti"], 0.5)
+        self.assertEqual(scenarios["base"]["parameters"]["max_dti"], 0.43)  # copy
+        for sid in ("conservative", "optimistic"):
+            self.assertEqual(edited[sid], scenarios[sid])
+
+    def test_bad_values_raise_error(self):
+        scenarios = load_scenarios()
+        for values, error in (
+            ({"annual_savings_rate": 0.05}, ValueError),
+            ({"down_payment_ratio": 0}, ValueError),
+            ({"max_dti": 1.5}, ValueError),
+            ({"post_promo_rate": -0.01}, ValueError),
+            ({"loan_term_months": 0}, ValueError),
+            ({"promo_months": 1.5}, TypeError),
+            ({"promo_rate": "6.5"}, TypeError),
+        ):
+            with self.assertRaises(error):
+                with_base_inputs(scenarios, values)
+
+    def test_edited_values_marked_in_assumptions(self):
+        edited, changed = with_base_inputs(load_scenarios(), {"max_dti": 0.5})
+        frame = assumptions_frame(edited, changed)
+        row = frame[(frame["Kịch bản"] == "Cơ sở") & (frame["Tham số"].str.contains("DTI"))]
+        self.assertEqual(row["Giá trị"].tolist(), ["50%"])
+        self.assertEqual(row["Loại"].tolist(), ["Bạn nhập"])
+
+
+class LoanTestTests(unittest.TestCase):
+    def test_income_needed_for_reference_apartment(self):
+        # Reference apartment, base scenario: loan 70% of 4.22 bn, highest payment / 43%.
+        base = load_scenarios()["base"]["parameters"]
+        price = 4_220_589_922
+        loan = price - 1_266_176_977  # 30% down payment, rounded half up
+        self.assertEqual(highest_payment(loan, base), 28_190_598)
+        self.assertEqual(loan_income_needed(price, base), 65_559_530)
+
+    def test_simulate_base_matches_run_scenarios(self):
+        scenarios = load_scenarios()
+        expected = run_scenarios(SAME_PRICE, **USER, scenarios=scenarios, max_months=360)
+        result = simulate_base(3_000_000_000, *USER.values(), scenarios, max_months=360)
+        self.assertEqual(result, expected["base"]["result"])
+
+    def test_income_frame_matches_loan_test(self):
+        item = run_scenarios(SAME_PRICE, **USER, max_months=120)["base"]
+        loan = item["result"]["loan"]
+        frame = income_frame(item)
+        at_loan = frame[frame["Năm"] == loan["month"] / 12].set_index("Đường")["Triệu VND"]
+        self.assertAlmostEqual(at_loan["Thu nhập"], loan["income"] / 1e6)
+        self.assertAlmostEqual(at_loan["Trần trả nợ"], 0.43 * loan["income"] / 1e6)
+        self.assertAlmostEqual(at_loan["Trả góp cần có"], loan["max_payment"] / 1e6, places=2)
+        self.assertLessEqual(at_loan["Trả góp cần có"], at_loan["Trần trả nợ"])
+        self.assertEqual(len(frame), 3 * (len(item["result"]["history"]) - 1))  # no month 0
+
+
+class DistrictTests(unittest.TestCase):
+    def test_largest_wards(self):
+        locations = {
+            "A": {"a1": {"n": 5}, "a2": {"n": 9}},
+            "B": {"b2": {"n": 3}, "b1": {"n": 3}},
+        }
+        self.assertEqual(largest_wards(locations), {"A": "a2", "B": "b1"})
+
+    def test_district_tables(self):
+        def milestones(down, cash):
+            return {
+                "down_payment": {"status": "reached", "month": down},
+                "affordable_loan": {"status": "cash_first", "month": None},
+                "cash": {"status": "reached" if cash else "not_reached", "month": cash},
+            }
+
+        rows = [
+            {"district": "Ba Đình", "ward": "Giảng Võ mới", "price": 7_000_000_000,
+             "selected": False, "milestones": milestones(100, None), "income_needed": 1e8},
+            {"district": "Hà Đông", "ward": "Hà Đông mới", "price": 4_220_000_000,
+             "selected": True, "milestones": milestones(62, 174), "income_needed": 65_600_000},
+        ]
+        table = district_frame(rows, 360)
+        self.assertEqual(table["Quận/huyện"].tolist(), ["Hà Đông (đang chọn)", "Ba Đình"])
+        self.assertEqual(table["Mua thẳng"].tolist(), ["14 năm 6 tháng", "Hơn 30 năm"])
+        self.assertEqual(table["Vay được"].tolist(), ["Không", "Không"])
+        self.assertEqual(table["Thu nhập cần để vay"].tolist()[0], "65,6 triệu")
+        chart = district_chart_frame(rows, 360)
+        cash = chart[chart["Mốc"] == "Mua thẳng"].set_index("Quận/huyện")
+        self.assertEqual(cash.loc["Ba Đình", "Năm"], 30)
+        self.assertFalse(cash.loc["Ba Đình", "Đạt"])
+        self.assertEqual(cash.loc["Hà Đông", "Thứ tự"], 0)
+
+
 @unittest.skipUnless(importlib.util.find_spec("streamlit"), "streamlit is not installed")
 class AppSmokeTests(unittest.TestCase):
     """Run app.py headless: model price -> three scenarios -> page, then a manual price."""
@@ -196,6 +327,25 @@ class AppSmokeTests(unittest.TestCase):
         loan_values = [m.value for m in app.metric if m.label == "Vay được và trả nổi"]
         self.assertEqual(loan_values, ["Không", "1 năm 9 tháng", "1 năm"])
 
+    def test_app_base_inputs_and_district_comparison(self):
+        from streamlit.testing.v1 import AppTest
+
+        app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+        labels = [e.label for e in app.expander]
+        self.assertIn("So sánh khu vực", labels)
+        districts = [d.value for d in app.dataframe if "Quận/huyện" in d.value.columns]
+        self.assertEqual(len(districts), 1)
+        self.assertEqual(len(districts[0]), 16)
+        self.assertIn("Hà Đông (đang chọn)", districts[0]["Quận/huyện"].tolist())
+
+        # One factor changed, as in reports/simulation_app.md section 4.5 (2% house prices).
+        app.number_input(key="house_growth").set_value(2.0).run()
+        self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
+        captions = [c.value for c in app.caption if c.value.startswith("Đủ trả trước")]
+        self.assertEqual(captions[1], "Đủ trả trước: 4 năm 7 tháng  \nMua thẳng: 11 năm 4 tháng")
+        app.button(key="reset_base").click().run()
+        self.assertEqual(app.number_input(key="house_growth").value, 5.0)
+
     def test_app_falls_back_to_manual_price_when_model_fails(self):
         import streamlit as st
         from streamlit.testing.v1 import AppTest
@@ -211,6 +361,7 @@ class AppSmokeTests(unittest.TestCase):
         self.assertEqual(app.number_input(key="manual_price").value, 3.0)
         prices = [m.value for m in app.metric if m.label == "Giá bạn nhập"]
         self.assertEqual(prices, ["3,00 tỷ"])
+        self.assertNotIn("So sánh khu vực", [e.label for e in app.expander])
 
 
 if __name__ == "__main__":

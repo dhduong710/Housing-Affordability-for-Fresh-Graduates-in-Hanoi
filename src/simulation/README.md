@@ -172,13 +172,22 @@ $env:PYTHONUTF8=1
 ```
 
 - **Thanh bên:** (1) căn hộ: chọn quận, phường, diện tích, số phòng để mô hình dự đoán giá,
-  hoặc tự nhập giá; (2) thu nhập thực nhận, chi tiêu, tiền tiết kiệm; (3) tùy chọn: cách trả
-  nợ, lãi sau ưu đãi cao hơn dự kiến (kiểm tra sức chịu đựng), tiền tối thiểu còn lại mỗi
+  hoặc tự nhập giá; (2) thu nhập thực nhận, chi tiêu, tiền tiết kiệm; (3) giả định kịch bản
+  cơ sở: lương tăng, giá nhà tăng, tỷ lệ trả trước, kỳ hạn vay, lãi ưu đãi và số tháng ưu đãi,
+  lãi sau ưu đãi, ngưỡng DTI. Mặc định là số trong file cấu hình; nút "Về mặc định" đặt lại.
+  Kịch bản thận trọng và lạc quan giữ nguyên để so sánh; (4) tùy chọn: cách trả nợ, lãi sau
+  ưu đãi cao hơn dự kiến (kiểm tra sức chịu đựng, cả 3 kịch bản), tiền tối thiểu còn lại mỗi
   tháng, số năm mô phỏng (mặc định 30).
-- **Trang chính:** câu trả lời của kịch bản cơ sở bằng một con số to; giá mức cao/giữa/thấp;
-  3 thẻ thời gian (vay được, đủ trả trước, mua thẳng); biểu đồ tiền tiết kiệm so với số tiền
-  cần có và biểu đồ gốc/lãi theo năm. Sai số mô hình, bảng so sánh, bảng trả nợ và giả định
-  nằm trong các mục gập; giải thích ngắn nằm trong dấu (?) cạnh nhãn.
+- **Trang chính:** câu trả lời của kịch bản cơ sở bằng một con số to (ghi "giả định bạn chỉnh"
+  khi đã đổi giả định); giá mức cao/giữa/thấp; 3 thẻ thời gian (vay được, đủ trả trước, mua
+  thẳng); mỗi kịch bản có biểu đồ tiền tiết kiệm so với số tiền cần có, biểu đồ thu nhập so với
+  trần trả nợ (DTI × thu nhập) và khoản trả góp cao nhất của căn nhà ở tháng đó, và biểu đồ
+  gốc/lãi theo năm. Sai số mô hình, bảng so sánh, bảng trả nợ và giả định nằm trong các mục
+  gập; giải thích ngắn nằm trong dấu (?) cạnh nhãn.
+- **So sánh khu vực** (khi dùng giá mô hình): cùng diện tích và số phòng, mô hình định giá ở
+  từng quận (phường có nhiều tin nhất trong dữ liệu huấn luyện; quận đang chọn dùng phường bạn
+  chọn), rồi chạy kịch bản cơ sở: thời gian đủ trả trước, vay được, mua thẳng và thu nhập cần để
+  vay ngay (khoản trả cao nhất ÷ ngưỡng DTI). Quận mô hình báo ít dữ liệu bị bỏ qua.
 - Nếu mô hình không tải được hoặc không dự đoán được (khu vực lạ, diện tích ngoài khoảng),
   app báo lỗi và chuyển sang ô nhập giá tay.
 - Ý tưởng giao diện tham khảo từ các trang tính khả năng mua nhà (NerdWallet, Rocket

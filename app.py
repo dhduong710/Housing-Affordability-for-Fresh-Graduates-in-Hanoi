@@ -10,6 +10,8 @@ collapsed sections so the page shows mostly numbers.
 """
 
 import html
+import json
+from decimal import Decimal
 
 import altair as alt
 import streamlit as st
@@ -18,12 +20,20 @@ from src.simulation.dashboard import (
     SCENARIO_COLORS,
     assumptions_frame,
     comparison_frame,
+    district_chart_frame,
+    district_frame,
     format_vnd,
+    from_percent,
     headline_parts,
+    income_frame,
+    largest_wards,
+    loan_income_needed,
     savings_frame,
     shift_post_promo_rate,
     short_duration,
+    simulate_base,
     to_vnd,
+    with_base_inputs,
     yearly_schedule_frame,
 )
 from src.simulation.scenarios import (
@@ -53,6 +63,13 @@ div[class*="st-key-card-"], div[class*="st-key-chart-"] {
 )
 
 TARGET_COLORS = {"Cần trả trước": "#a1a1aa", "Cần mua thẳng": "#52525b"}
+PAYMENT_COLORS = {"Trần trả nợ": "#a1a1aa", "Trả góp cần có": "#52525b"}
+MILESTONE_COLORS = {"Đủ trả trước": "#a1a1aa", "Mua thẳng": "#18181b"}
+# Widget keys of the base-scenario inputs, cleared by the "Về mặc định" button.
+BASE_KEYS = (
+    "salary_growth", "house_growth", "down_payment", "term_years",
+    "promo_rate", "promo_months", "post_rate", "dti",
+)
 REPAYMENT_COLORS = {"Trả gốc": "#009689", "Trả lãi": "#f54900"}
 PRICE_HELP = {
     "conservative": "Mức cao của mô hình, dùng cho kịch bản thận trọng.",
@@ -78,9 +95,16 @@ def get_scenarios():
     return load_scenarios()
 
 
+def scenarios_for(base_values, rate_shift):
+    """Config scenarios with the user's base-scenario values and the rate stress test."""
+    scenarios, _ = with_base_inputs(get_scenarios(), dict(base_values))
+    return shift_post_promo_rate(scenarios, rate_shift)
+
+
 @st.cache_data
-def simulate(prices, income, expense, savings, rate_shift, method, buffer, max_months):
-    scenarios = shift_post_promo_rate(get_scenarios(), rate_shift)
+def simulate(prices, income, expense, savings, base_values, rate_shift, method, buffer,
+             max_months):
+    scenarios = scenarios_for(base_values, rate_shift)
     return run_scenarios(
         prices,
         income,
@@ -91,6 +115,63 @@ def simulate(prices, income, expense, savings, rate_shift, method, buffer, max_m
         min_monthly_buffer=buffer,
         max_months=max_months,
     )
+
+
+@st.cache_data(show_spinner="Đang so sánh các khu vực…")
+def compare_districts(area, rooms, district, ward, income, expense, savings, base_values,
+                      rate_shift, method, buffer, max_months):
+    """Same apartment in every district (its ward with the most listings), base scenario.
+
+    Districts the model cannot price or flags as sparse are skipped (except the one
+    the user chose, which uses the user's ward).
+    """
+    from src.modeling_v2.predict import predict_price
+
+    model, meta = get_model()
+    scenarios = scenarios_for(base_values, rate_shift)
+    wards = largest_wards(meta["locations"])
+    wards[district] = ward
+    rows, skipped = [], []
+    for name in sorted(wards):
+        try:
+            prediction = predict_price(
+                model, meta, area_m2=area, district_normalized=name,
+                ward_normalized=wards[name], **dict(rooms),
+            )
+        except ValueError:
+            skipped.append(name)
+            continue
+        if prediction["warnings"] and name != district:
+            skipped.append(name)
+            continue
+        price = scenario_prices(prediction)["base"]
+        result = simulate_base(
+            price, income, expense, savings, scenarios,
+            repayment_method=method, min_monthly_buffer=buffer, max_months=max_months,
+        )
+        rows.append(
+            {
+                "district": name,
+                "ward": wards[name],
+                "price": price,
+                "selected": name == district,
+                "milestones": result["milestones"],
+                "income_needed": loan_income_needed(
+                    price, scenarios["base"]["parameters"], method
+                ),
+            }
+        )
+    return rows, skipped
+
+
+def reset_base_inputs():
+    for key in BASE_KEYS:
+        st.session_state.pop(key, None)
+
+
+def percent(value: float) -> float:
+    """0.1075 -> 10.75 for a number input."""
+    return float(Decimal(str(value)) * 100)
 
 
 # ---------------------------------------------------------------- Sidebar inputs
@@ -177,6 +258,45 @@ with st.sidebar:
         "trieu",
     )
 
+    defaults = get_scenarios()["base"]["parameters"]
+    with st.expander("Giả định kịch bản cơ sở"):
+        salary_growth = st.number_input(
+            "Lương tăng mỗi năm (%)", 0.0, 30.0, percent(defaults["annual_salary_growth"]),
+            0.5, format="%.1f", key="salary_growth",
+            help="Mặc định 7%: giữa mức tăng 5–10% dự kiến năm 2027 (Robert Walters).",
+        )
+        house_growth = st.number_input(
+            "Giá nhà tăng mỗi năm (%)", 0.0, 30.0,
+            percent(defaults["annual_house_price_growth"]), 0.5, format="%.1f",
+            key="house_growth", help="Mặc định 5% là giả định của nhóm.",
+        )
+        down_payment = st.number_input(
+            "Tỷ lệ trả trước (%)", 10.0, 100.0, percent(defaults["down_payment_ratio"]), 5.0,
+            format="%.0f", key="down_payment",
+            help="Phần giá nhà phải tự trả, phần còn lại vay ngân hàng.",
+        )
+        term_years = st.number_input(
+            "Kỳ hạn vay (năm)", 1, 35, defaults["loan_term_months"] // 12, 1,
+            key="term_years",
+        )
+        promo_rate = st.number_input(
+            "Lãi vay ưu đãi (%/năm)", 0.0, 30.0, percent(defaults["promo_rate"]), 0.25,
+            format="%.2f", key="promo_rate",
+        )
+        promo_months = st.number_input(
+            "Số tháng ưu đãi", 0, 60, defaults["promo_months"], 6, key="promo_months",
+        )
+        post_rate = st.number_input(
+            "Lãi vay sau ưu đãi (%/năm)", 0.0, 30.0, percent(defaults["post_promo_rate"]),
+            0.25, format="%.2f", key="post_rate",
+        )
+        dti = st.number_input(
+            "Ngưỡng trả nợ / thu nhập (%)", 10.0, 100.0, percent(defaults["max_dti"]), 1.0,
+            format="%.0f", key="dti",
+            help="Khoản trả cao nhất mỗi tháng không được vượt mức này của thu nhập (DTI).",
+        )
+        st.button("Về mặc định", on_click=reset_base_inputs, type="tertiary", key="reset_base")
+
     with st.expander("Tùy chọn khoản vay"):
         method_label = st.radio(
             "Cách trả nợ", ["Trả góp đều", "Dư nợ giảm dần"], key="method",
@@ -197,14 +317,28 @@ with st.sidebar:
 
 method = "annuity" if method_label == "Trả góp đều" else "declining"
 max_months = years * 12
+base_values = (
+    ("annual_salary_growth", from_percent(salary_growth)),
+    ("annual_house_price_growth", from_percent(house_growth)),
+    ("down_payment_ratio", from_percent(down_payment)),
+    ("loan_term_months", int(term_years) * 12),
+    ("promo_rate", from_percent(promo_rate)),
+    ("promo_months", int(promo_months)),
+    ("post_promo_rate", from_percent(post_rate)),
+    ("max_dti", from_percent(dti)),
+)
+used_scenarios, changed = with_base_inputs(get_scenarios(), dict(base_values))
 prices = scenario_prices(prediction, manual_price)
-results = simulate(prices, income, expense, savings, rate_shift, method, buffer, max_months)
+results = simulate(
+    prices, income, expense, savings, base_values, rate_shift, method, buffer, max_months
+)
 
 # ---------------------------------------------------------------- Answer
 st.title("Khi nào mua được căn hộ?")
 big, sub = headline_parts(results, max_months)
+base_label = "Kịch bản cơ sở (giả định bạn chỉnh)" if changed else "Kịch bản cơ sở"
 st.html(
-    '<div class="answer"><div class="label">Kịch bản cơ sở</div>'
+    f'<div class="answer"><div class="label">{base_label}</div>'
     f'<div class="big">{html.escape(big)}</div>'
     f'<div class="sub">{html.escape(sub)}</div></div>'
 )
@@ -251,6 +385,61 @@ for column, sid in zip(st.columns(3), SCENARIO_IDS):
 with st.expander("So sánh chi tiết 3 kịch bản"):
     st.table(comparison_frame(results))
 
+# ---------------------------------------------------------------- Districts (model price only)
+if manual_price is None:
+    with st.expander("So sánh khu vực"):
+        rooms = tuple(sorted(room_choices.items()))
+        rows, skipped = compare_districts(
+            area, rooms, district, ward, income, expense, savings, base_values,
+            rate_shift, method, buffer, max_months,
+        )
+        room_text = ", ".join(
+            f"{label} {room_choices[name] if room_choices[name] is not None else 'không rõ'}"
+            for name, label in (("bedrooms", "phòng ngủ"), ("bathrooms", "phòng tắm"))
+        )
+        st.caption(
+            f"Cùng căn {area:g} m² ({room_text}), kịch bản cơ sở. Mỗi quận dùng phường có "
+            "nhiều tin nhất trong dữ liệu mô hình; quận đang chọn dùng phường bạn chọn."
+        )
+        points = district_chart_frame(rows, max_months)
+        order = list(dict.fromkeys(points.sort_values("Thứ tự")["Quận/huyện"]))
+        chosen = f"datum.value == {json.dumps(district, ensure_ascii=False)}"
+        y = alt.Y(
+            "Quận/huyện:N", sort=order, title=None,
+            axis=alt.Axis(
+                labelOverlap=False,  # show every district name
+                labelFontWeight=alt.condition(chosen, alt.value("bold"), alt.value("normal")),
+                labelColor=alt.condition(chosen, alt.value("#09090b"), alt.value("#71717a")),
+            ),
+        )
+        span = (
+            alt.Chart(points)
+            .transform_pivot("Mốc", value="Năm", groupby=["Quận/huyện"])
+            .mark_rule(color="#d4d4d8", strokeWidth=3)
+            .encode(y=y, x=alt.X("Đủ trả trước:Q", title="Năm"), x2="Mua thẳng:Q")
+        )
+        dots = (
+            alt.Chart(points)
+            .mark_circle(size=90, opacity=1)
+            .encode(
+                y=y,
+                x=alt.X("Năm:Q", title="Năm"),
+                color=alt.Color(
+                    "Mốc:N", title=None,
+                    scale=alt.Scale(
+                        domain=list(MILESTONE_COLORS), range=list(MILESTONE_COLORS.values())
+                    ),
+                    legend=alt.Legend(orient="bottom"),
+                ),
+                tooltip=["Quận/huyện", "Mốc", "Thời gian"],
+            )
+        )
+        st.altair_chart((span + dots).properties(height=28 * len(order)), width="stretch")
+        table = district_frame(rows, max_months)
+        st.dataframe(table, hide_index=True, width="stretch", height=35 * (len(table) + 1) + 3)
+        if skipped:
+            st.caption("Bỏ qua vì mô hình có ít dữ liệu: " + ", ".join(skipped) + ".")
+
 # ---------------------------------------------------------------- Charts per scenario
 st.subheader("Biểu đồ")
 for tab, sid in zip(st.tabs([SCENARIO_LABELS[sid] for sid in SCENARIO_IDS]), SCENARIO_IDS):
@@ -288,7 +477,38 @@ for tab, sid in zip(st.tabs([SCENARIO_LABELS[sid] for sid in SCENARIO_IDS]), SCE
                     .encode(x="Năm:Q")
                 )
             st.altair_chart(chart, width="stretch")
-        with right.container(border=True, key=f"chart-loan-{sid}"):
+        with right.container(border=True, key=f"chart-income-{sid}"):
+            st.markdown("**Thu nhập và khoản trả nợ mỗi tháng**")
+            income_colors = {"Thu nhập": SCENARIO_COLORS[sid], **PAYMENT_COLORS}
+            income_chart = (
+                alt.Chart(income_frame(item))
+                .mark_line(strokeWidth=2.5)
+                .encode(
+                    x=alt.X("Năm:Q", title="Năm"),
+                    y=alt.Y("Triệu VND:Q", title="Triệu VND"),
+                    color=alt.Color(
+                        "Đường:N", title=None,
+                        scale=alt.Scale(
+                            domain=list(income_colors), range=list(income_colors.values())
+                        ),
+                        legend=alt.Legend(orient="bottom"),
+                    ),
+                    strokeDash=alt.StrokeDash(
+                        "Đường:N", legend=None,
+                        scale=alt.Scale(
+                            domain=list(income_colors), range=[[1, 0], [6, 4], [2, 3]]
+                        ),
+                    ),
+                )
+            )
+            if loan:
+                income_chart = income_chart + (
+                    alt.Chart({"values": [{"Năm": loan["month"] / 12}]})
+                    .mark_rule(strokeDash=[6, 4], color=SCENARIO_COLORS[sid])
+                    .encode(x="Năm:Q")
+                )
+            st.altair_chart(income_chart, width="stretch")
+        with st.container(border=True, key=f"chart-loan-{sid}"):
             st.markdown("**Trả nợ mỗi năm**")
             if loan:
                 yearly = yearly_schedule_frame(loan)
@@ -320,7 +540,7 @@ for tab, sid in zip(st.tabs([SCENARIO_LABELS[sid] for sid in SCENARIO_IDS]), SCE
 with st.expander("Giả định và nguồn số liệu"):
     if rate_shift:
         st.warning(f"Đang cộng thêm {rate_shift:g} điểm % vào lãi sau ưu đãi của cả 3 kịch bản.")
-    st.dataframe(assumptions_frame(get_scenarios()), hide_index=True, width="stretch")
+    st.dataframe(assumptions_frame(used_scenarios, changed), hide_index=True, width="stretch")
     st.markdown(
         "- Thu nhập và chi tiêu giữ nguyên giữa 3 kịch bản; chi tiêu chưa tính lạm phát.\n"
         "- Khả năng trả nợ kiểm tra bằng thu nhập ở tháng mua, khoản trả cao nhất của cả kỳ vay.\n"
