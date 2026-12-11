@@ -17,6 +17,7 @@ import altair as alt
 import streamlit as st
 
 from src.simulation.dashboard import (
+    LOAN_MILESTONE_LABEL,
     SCENARIO_COLORS,
     assumptions_frame,
     comparison_frame,
@@ -62,8 +63,8 @@ div[class*="st-key-card-"], div[class*="st-key-chart-"] {
 </style>"""
 )
 
-TARGET_COLORS = {"Cần trả trước": "#a1a1aa", "Cần mua thẳng": "#52525b"}
-PAYMENT_COLORS = {"Trần trả nợ": "#a1a1aa", "Trả góp cần có": "#52525b"}
+TARGET_COLORS = {"Cần trả trước tối thiểu": "#a1a1aa", "Cần mua thẳng": "#52525b"}
+PAYMENT_COLORS = {"Trần trả nợ": "#a1a1aa", "Trả góp nếu mua tháng đó": "#52525b"}
 MILESTONE_COLORS = {"Đủ trả trước": "#a1a1aa", "Mua thẳng": "#18181b"}
 # Widget keys of the base-scenario inputs, cleared by the "Về mặc định" button.
 BASE_KEYS = (
@@ -77,8 +78,16 @@ PRICE_HELP = {
     "optimistic": "Mức thấp của mô hình, dùng cho kịch bản lạc quan.",
 }
 LOAN_HELP = (
-    "Lúc đủ tiền trả trước và khoản trả góp cao nhất không vượt ngưỡng nợ/thu nhập. "
-    "'Không' nghĩa là đủ tiền mua thẳng trước khi trả nổi khoản vay."
+    "Tháng đầu tiên đủ tiền trả trước tối thiểu, khoản trả góp cao nhất không vượt ngưỡng "
+    "nợ/thu nhập (DTI) và còn đủ tiền dư sau chi tiêu. Đây chỉ là kiểm tra theo giả định, "
+    "không phải ngân hàng duyệt vay. 'Mua thẳng trước' nghĩa là đủ tiền mua thẳng trước "
+    "khi khoản vay đạt điều kiện."
+)
+DOWN_MODES = {"Dùng hết tiền có (vay ít nhất)": "minimum", "Đúng tỷ lệ tối thiểu": "fixed"}
+DISCLAIMER = (
+    "Ước tính theo giả định, không phải tư vấn tài chính hay cam kết cho vay. DTI, tiền dư và "
+    "lịch lãi chỉ là kiểm tra theo giả định; chưa xét hồ sơ, tuổi, định giá, hạn mức và phê "
+    "duyệt tín dụng của ngân hàng. Giá mô hình là giá rao bán, không phải giá giao dịch."
 )
 
 
@@ -103,7 +112,7 @@ def scenarios_for(base_values, rate_shift):
 
 @st.cache_data
 def simulate(prices, income, expense, savings, base_values, rate_shift, method, buffer,
-             max_months):
+             max_months, down_mode="minimum", reserve=0):
     scenarios = scenarios_for(base_values, rate_shift)
     return run_scenarios(
         prices,
@@ -114,12 +123,14 @@ def simulate(prices, income, expense, savings, base_values, rate_shift, method, 
         repayment_method=method,
         min_monthly_buffer=buffer,
         max_months=max_months,
+        down_payment_mode=down_mode,
+        reserve=reserve,
     )
 
 
 @st.cache_data(show_spinner="Đang so sánh các khu vực…")
 def compare_districts(area, rooms, district, ward, income, expense, savings, base_values,
-                      rate_shift, method, buffer, max_months):
+                      rate_shift, method, buffer, max_months, down_mode="minimum", reserve=0):
     """Same apartment in every district (its ward with the most listings), base scenario.
 
     Districts the model cannot price or flags as sparse are skipped (except the one
@@ -148,6 +159,7 @@ def compare_districts(area, rooms, district, ward, income, expense, savings, bas
         result = simulate_base(
             price, income, expense, savings, scenarios,
             repayment_method=method, min_monthly_buffer=buffer, max_months=max_months,
+            down_payment_mode=down_mode, reserve=reserve,
         )
         rows.append(
             {
@@ -271,9 +283,9 @@ with st.sidebar:
             key="house_growth", help="Mặc định 5% là giả định của nhóm.",
         )
         down_payment = st.number_input(
-            "Tỷ lệ trả trước (%)", 10.0, 100.0, percent(defaults["down_payment_ratio"]), 5.0,
-            format="%.0f", key="down_payment",
-            help="Phần giá nhà phải tự trả, phần còn lại vay ngân hàng.",
+            "Trả trước tối thiểu (%)", 10.0, 100.0, percent(defaults["down_payment_ratio"]),
+            5.0, format="%.0f", key="down_payment",
+            help="Phần giá nhà ít nhất phải tự trả; ngân hàng cho vay tối đa phần còn lại.",
         )
         term_years = st.number_input(
             "Kỳ hạn vay (năm)", 1, 35, defaults["loan_term_months"] // 12, 1,
@@ -298,6 +310,18 @@ with st.sidebar:
         st.button("Về mặc định", on_click=reset_base_inputs, type="tertiary", key="reset_base")
 
     with st.expander("Tùy chọn khoản vay"):
+        down_label = st.radio(
+            "Cách trả trước", list(DOWN_MODES), key="down_mode",
+            help="Dùng hết tiền có: mọi khoản tiết kiệm (trừ phí và quỹ dự phòng) đều trả "
+            "trước, nên khoản vay nhỏ nhất. Đúng tỷ lệ tối thiểu: luôn trả đúng tỷ lệ, "
+            "phần còn lại vay.",
+        )
+        reserve = to_vnd(
+            st.number_input("Quỹ dự phòng giữ lại (triệu)", min_value=0.0, value=0.0,
+                            step=10.0, format="%.0f", key="reserve",
+                            help="Tiền giữ lại sau khi mua, không dùng để trả trước."),
+            "trieu",
+        )
         method_label = st.radio(
             "Cách trả nợ", ["Trả góp đều", "Dư nợ giảm dần"], key="method",
             help="Dư nợ giảm dần: gốc trả đều, lãi tính trên dư nợ còn lại, "
@@ -316,6 +340,7 @@ with st.sidebar:
         years = st.slider("Số năm mô phỏng", 5, 50, 30, key="years")
 
 method = "annuity" if method_label == "Trả góp đều" else "declining"
+down_mode = DOWN_MODES[down_label]
 max_months = years * 12
 base_values = (
     ("annual_salary_growth", from_percent(salary_growth)),
@@ -330,7 +355,8 @@ base_values = (
 used_scenarios, changed = with_base_inputs(get_scenarios(), dict(base_values))
 prices = scenario_prices(prediction, manual_price)
 results = simulate(
-    prices, income, expense, savings, base_values, rate_shift, method, buffer, max_months
+    prices, income, expense, savings, base_values, rate_shift, method, buffer, max_months,
+    down_mode, reserve,
 )
 
 # ---------------------------------------------------------------- Answer
@@ -372,9 +398,11 @@ for column, sid in zip(st.columns(3), SCENARIO_IDS):
     milestones = results[sid]["result"]["milestones"]
     with column.container(border=True, key=f"card-{sid}"):
         st.markdown(f"**{SCENARIO_LABELS[sid]}**")
+        loan_value = short_duration(milestones["affordable_loan"], max_months)
+        # The full "Không đạt trong 30 năm" does not fit the card; the years go in the caption.
         st.metric(
-            "Vay được và trả nổi",
-            short_duration(milestones["affordable_loan"], max_months),
+            LOAN_MILESTONE_LABEL,
+            "Không đạt" if loan_value.startswith("Không đạt") else loan_value,
             help=LOAN_HELP,
         )
         st.caption(
@@ -391,7 +419,7 @@ if manual_price is None:
         rooms = tuple(sorted(room_choices.items()))
         rows, skipped = compare_districts(
             area, rooms, district, ward, income, expense, savings, base_values,
-            rate_shift, method, buffer, max_months,
+            rate_shift, method, buffer, max_months, down_mode, reserve,
         )
         room_text = ", ".join(
             f"{label} {room_choices[name] if room_choices[name] is not None else 'không rõ'}"
@@ -399,7 +427,9 @@ if manual_price is None:
         )
         st.caption(
             f"Cùng căn {area:g} m² ({room_text}), kịch bản cơ sở. Mỗi quận dùng phường có "
-            "nhiều tin nhất trong dữ liệu mô hình; quận đang chọn dùng phường bạn chọn."
+            "nhiều tin nhất trong dữ liệu mô hình; quận đang chọn dùng phường bạn chọn. "
+            "Thu nhập tối thiểu theo DTI: thu nhập để khoản vay hôm nay (chỉ trả trước mức "
+            "tối thiểu) qua ngưỡng DTI; chưa xét tiền dư và hồ sơ vay."
         )
         points = district_chart_frame(rows, max_months)
         order = list(dict.fromkeys(points.sort_values("Thứ tự")["Quận/huyện"]))
@@ -429,7 +459,7 @@ if manual_price is None:
                     scale=alt.Scale(
                         domain=list(MILESTONE_COLORS), range=list(MILESTONE_COLORS.values())
                     ),
-                    legend=alt.Legend(orient="bottom"),
+                    legend=alt.Legend(orient="bottom", labelLimit=0, columns=2),
                 ),
                 tooltip=["Quận/huyện", "Mốc", "Thời gian"],
             )
@@ -461,7 +491,7 @@ for tab, sid in zip(st.tabs([SCENARIO_LABELS[sid] for sid in SCENARIO_IDS]), SCE
                         scale=alt.Scale(
                             domain=list(line_colors), range=list(line_colors.values())
                         ),
-                        legend=alt.Legend(orient="bottom"),
+                        legend=alt.Legend(orient="bottom", labelLimit=0, columns=2),
                     ),
                     strokeDash=alt.StrokeDash(
                         "Đường:N", legend=None,
@@ -491,7 +521,7 @@ for tab, sid in zip(st.tabs([SCENARIO_LABELS[sid] for sid in SCENARIO_IDS]), SCE
                         scale=alt.Scale(
                             domain=list(income_colors), range=list(income_colors.values())
                         ),
-                        legend=alt.Legend(orient="bottom"),
+                        legend=alt.Legend(orient="bottom", labelLimit=0, columns=2),
                     ),
                     strokeDash=alt.StrokeDash(
                         "Đường:N", legend=None,
@@ -525,7 +555,7 @@ for tab, sid in zip(st.tabs([SCENARIO_LABELS[sid] for sid in SCENARIO_IDS]), SCE
                                 domain=list(REPAYMENT_COLORS),
                                 range=list(REPAYMENT_COLORS.values()),
                             ),
-                            legend=alt.Legend(orient="bottom"),
+                            legend=alt.Legend(orient="bottom", labelLimit=0, columns=2),
                         ),
                     )
                 )
@@ -547,4 +577,4 @@ with st.expander("Giả định và nguồn số liệu"):
         "- Lệ phí trước bạ 0,5% tính trên giá lúc bắt đầu; chưa tính các chi phí khác.\n"
         "- Chi tiết công thức: `src/simulation/README.md`."
     )
-st.caption("Ước tính theo giả định, không phải cam kết cho vay của ngân hàng.")
+st.caption(DISCLAIMER)

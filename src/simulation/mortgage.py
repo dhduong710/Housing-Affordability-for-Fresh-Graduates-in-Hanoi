@@ -6,6 +6,10 @@ from math import isfinite
 from src.simulation.financial_simulator import simulate_cash_purchase
 
 REPAYMENT_METHODS = ("annuity", "declining")
+# "minimum": down_payment_ratio is the least the buyer must pay; all available savings
+# (savings - fee - reserve) go into the down payment, so the loan is as small as possible.
+# "fixed": the down payment is always exactly down_payment_ratio x price.
+DOWN_PAYMENT_MODES = ("minimum", "fixed")
 
 
 def _round_vnd(value: Decimal) -> int:
@@ -136,17 +140,27 @@ def simulate_home_purchase(
     annual_savings_rate: float = 0.0,
     annual_salary_growth: float = 0.0,
     annual_house_price_growth: float = 0.0,
+    down_payment_mode: str = "minimum",
+    reserve: int = 0,
 ) -> dict:
     """Return three milestones: cash purchase, down payment, affordable loan.
 
+    At month t with price P, savings S and fee F, the money available for the
+    down payment is A = max(0, S - F - reserve).
+
     - cash: savings >= house price + fee (same as simulate_cash_purchase).
-    - down_payment: savings >= down payment + fee.
-    - affordable_loan: down payment reached AND the highest monthly repayment
-      over the whole loan (including after a promotional rate ends) is at most
-      max_dti x income of that month, AND income - expense - repayment
-      >= min_monthly_buffer. Future salary rises are not counted.
-      Status "cash_first" means cash purchase became possible before any loan
-      was affordable.
+    - down_payment: A >= down_payment_ratio x P (the minimum down payment).
+    - affordable_loan: down payment reached AND the loan passes the repayment
+      test: the highest monthly repayment over the whole loan (including after a
+      promotional rate ends) is at most max_dti x income of that month, AND
+      income - expense - repayment >= min_monthly_buffer. Future salary rises
+      are not counted. This is a check under the stated assumptions, not a bank
+      approval.
+      Down payment D: min(P, A) in "minimum" mode (default), so the loan
+      L = P - D is as small as the savings allow; down_payment_ratio x P in
+      "fixed" mode.
+      Status "cash_first": a cash purchase became possible before (or in the
+      same month as) a loan passing the test; no loan is then simulated.
     """
     if isinstance(down_payment_ratio, bool) or not isinstance(down_payment_ratio, (int, float)):
         raise TypeError("down_payment_ratio must be a number")
@@ -160,6 +174,9 @@ def simulate_home_purchase(
     if not isfinite(max_dti) or not 0 < max_dti <= 1:
         raise ValueError("max_dti must be in (0, 1]")
     _check_whole_vnd("min_monthly_buffer", min_monthly_buffer)
+    _check_whole_vnd("reserve", reserve)
+    if down_payment_mode not in DOWN_PAYMENT_MODES:
+        raise ValueError(f"down_payment_mode must be one of {DOWN_PAYMENT_MODES}")
     _monthly_rates(rate_schedule, loan_term_months)  # validate early
 
     cash = simulate_cash_purchase(
@@ -174,19 +191,25 @@ def simulate_home_purchase(
         annual_house_price_growth,
     )
     history = cash["history"]
+    cash_month = cash["months_to_buy"]
     ratio = Decimal(str(down_payment_ratio))
 
     down_payment_month = None
     loan = None
     for row in history:
         price = row["house_price"]
-        down_payment = _round_vnd(Decimal(price) * ratio)
-        if row["savings"] < down_payment + transaction_fee:
+        minimum = _round_vnd(Decimal(price) * ratio)
+        available = max(0, row["savings"] - transaction_fee - reserve)
+        if available < minimum:
             continue
         if down_payment_month is None:
             down_payment_month = row["month"]
-        income = monthly_income if row["month"] == 0 else row["income"]
+        down_payment = min(price, available) if down_payment_mode == "minimum" else minimum
         loan_amount = price - down_payment
+        if loan_amount == 0 or row["month"] == cash_month:
+            # Cash purchase is possible now: buy outright, no loan schedule.
+            break
+        income = monthly_income if row["month"] == 0 else row["income"]
         schedule = build_repayment_schedule(
             loan_amount, rate_schedule, loan_term_months, repayment_method
         )
@@ -200,6 +223,10 @@ def simulate_home_purchase(
             loan = {
                 "month": row["month"],
                 "house_price": price,
+                "down_payment_mode": down_payment_mode,
+                "minimum_down_payment": minimum,
+                "available_funds": available,
+                "reserve": reserve,
                 "down_payment": down_payment,
                 "transaction_fee": transaction_fee,
                 "loan_amount": loan_amount,
@@ -213,7 +240,6 @@ def simulate_home_purchase(
             }
             break
 
-    cash_month = cash["months_to_buy"]
     if loan is not None:
         loan_status = "reached"
     elif cash_month is not None:

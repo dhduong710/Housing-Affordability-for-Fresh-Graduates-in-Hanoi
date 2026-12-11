@@ -71,7 +71,9 @@ ML trong `scenarios.py` (xem các phần dưới). Chưa mô phỏng: lạm phá
 
 | Tham số | Ý nghĩa | Mặc định |
 |---|---|---|
-| `down_payment_ratio` | Tỷ lệ trả trước trên giá nhà, trong (0, 1] | bắt buộc |
+| `down_payment_ratio` | Tỷ lệ trả trước **tối thiểu** trên giá nhà, trong (0, 1] | bắt buộc |
+| `down_payment_mode` | `"minimum"`: dùng hết tiền có để trả trước (vay ít nhất); `"fixed"`: luôn trả đúng tỷ lệ | `"minimum"` |
+| `reserve` | Quỹ dự phòng giữ lại sau khi mua, không dùng để trả trước (VND) | 0 |
 | `loan_term_months` | Kỳ hạn vay (tháng) | bắt buộc |
 | `rate_schedule` | Lịch lãi suất năm theo giai đoạn, ví dụ `[(12, 0.065), (None, 0.10)]` | bắt buộc |
 | `repayment_method` | `"annuity"` (trả góp đều) hoặc `"declining"` (dư nợ giảm dần) | `"annuity"` |
@@ -91,17 +93,23 @@ ML trong `scenarios.py` (xem các phần dưới). Chưa mô phỏng: lạm phá
    15.657.036 → 20.086.927 VND/tháng).
 4. **Làm tròn:** lãi và khoản trả làm tròn đến 1 VND (ROUND_HALF_UP). Tháng cuối trả nốt
    phần chênh lệch để dư nợ về đúng 0.
-5. **Ba mốc thời gian:**
+5. **Ba mốc thời gian.** Gọi vốn khả dụng A = max(0, tiết kiệm − phí − quỹ dự phòng).
    - `cash`: đủ tiền mua bằng tiền mặt (giá + phí), giống `simulate_cash_purchase`.
-   - `down_payment`: đủ tiền trả trước (tỷ lệ trả trước × giá tháng đó + phí).
-   - `affordable_loan`: đã đủ trả trước, **và** khoản trả cao nhất của cả kỳ vay (tính
-     cả sau khi hết ưu đãi) ≤ `max_dti` × thu nhập tháng đó, **và** thu nhập − chi tiêu
-     − khoản trả cao nhất ≥ `min_monthly_buffer`.
+   - `down_payment`: A ≥ tỷ lệ tối thiểu × giá tháng đó.
+   - `affordable_loan` (trên app ghi "Đạt điều kiện trả nợ mô phỏng"): đã đủ trả trước
+     tối thiểu; trả trước thực tế D = min(giá, A) ở chế độ `minimum` (mặc định), hoặc
+     đúng tỷ lệ × giá ở chế độ `fixed`; khoản vay L = giá − D; khoản trả cao nhất của cả
+     kỳ vay (tính cả sau khi hết ưu đãi) ≤ `max_dti` × thu nhập tháng đó, **và** thu nhập
+     − chi tiêu − khoản trả cao nhất ≥ `min_monthly_buffer`. Đây chỉ là kiểm tra theo giả
+     định, chưa xét hồ sơ, tuổi, định giá, hạn mức và phê duyệt của ngân hàng.
+   - Nếu tháng đó đã đủ tiền mua thẳng (hoặc khoản vay bằng 0) thì tính là mua thẳng,
+     không lập lịch trả nợ.
 6. **Thận trọng về thu nhập:** khả năng trả nợ được kiểm tra bằng thu nhập ở tháng mua,
    không tính trước các lần tăng lương sau này.
-7. **Trạng thái mốc vay:** `reached` (đạt), `cash_first` (đủ tiền mua tiền mặt trước khi
-   vay được, nên không cần vay), `not_reached` (không đạt trong `max_months`).
-8. **Giá trị khoản vay:** khoản vay = giá nhà − tiền trả trước. Mô hình chưa tính giá định
+7. **Trạng thái mốc vay:** `reached` (đạt), `cash_first` (đủ tiền mua thẳng trước hoặc
+   cùng tháng với lúc khoản vay đạt điều kiện, nên không vay; app ghi "Mua thẳng trước"),
+   `not_reached` (không đạt trong `max_months`; không có nghĩa là không bao giờ).
+8. **Giá trị khoản vay:** khoản vay = giá nhà − tiền trả trước thực tế. Mô hình chưa tính giá định
    giá của ngân hàng, hạn mức tối đa, phí trả nợ trước hạn, thuế và bảo hiểm.
 
 ### Nguồn tham khảo ngưỡng DTI
@@ -156,8 +164,8 @@ Ví dụ: nhập tay giá 3 tỷ, thu nhập 50 triệu, chi tiêu 15 triệu, t
 
 | Mốc | Thận trọng | Cơ sở | Lạc quan |
 |---|---|---|---|
-| Đủ tiền trả trước | tháng 35 | tháng 21 | tháng 12 |
-| Vay được và trả nổi | không, đủ tiền mặt trước (`cash_first`) | tháng 21 | tháng 12 |
+| Đủ trả trước tối thiểu | tháng 35 | tháng 21 | tháng 12 |
+| Đạt điều kiện trả nợ mô phỏng | tháng 59 | tháng 21 | tháng 12 |
 | Đủ tiền mua tiền mặt | tháng 161 | tháng 71 | tháng 58 |
 
 ## App (`app.py`)
@@ -173,21 +181,24 @@ $env:PYTHONUTF8=1
 
 - **Thanh bên:** (1) căn hộ: chọn quận, phường, diện tích, số phòng để mô hình dự đoán giá,
   hoặc tự nhập giá; (2) thu nhập thực nhận, chi tiêu, tiền tiết kiệm; (3) giả định kịch bản
-  cơ sở: lương tăng, giá nhà tăng, tỷ lệ trả trước, kỳ hạn vay, lãi ưu đãi và số tháng ưu đãi,
+  cơ sở: lương tăng, giá nhà tăng, trả trước tối thiểu, kỳ hạn vay, lãi ưu đãi và số tháng ưu đãi,
   lãi sau ưu đãi, ngưỡng DTI. Mặc định là số trong file cấu hình; nút "Về mặc định" đặt lại.
-  Kịch bản thận trọng và lạc quan giữ nguyên để so sánh; (4) tùy chọn: cách trả nợ, lãi sau
+  Kịch bản thận trọng và lạc quan giữ nguyên để so sánh; (4) tùy chọn: cách trả trước (dùng
+  hết tiền có, mặc định; hoặc đúng tỷ lệ tối thiểu), quỹ dự phòng, cách trả nợ, lãi sau
   ưu đãi cao hơn dự kiến (kiểm tra sức chịu đựng, cả 3 kịch bản), tiền tối thiểu còn lại mỗi
   tháng, số năm mô phỏng (mặc định 30).
 - **Trang chính:** câu trả lời của kịch bản cơ sở bằng một con số to (ghi "giả định bạn chỉnh"
-  khi đã đổi giả định); giá mức cao/giữa/thấp; 3 thẻ thời gian (vay được, đủ trả trước, mua
-  thẳng); mỗi kịch bản có biểu đồ tiền tiết kiệm so với số tiền cần có, biểu đồ thu nhập so với
-  trần trả nợ (DTI × thu nhập) và khoản trả góp cao nhất của căn nhà ở tháng đó, và biểu đồ
+  khi đã đổi giả định); giá mức cao/giữa/thấp; 3 thẻ thời gian (đạt điều kiện trả nợ mô phỏng,
+  đủ trả trước, mua thẳng); mỗi kịch bản có biểu đồ tiền tiết kiệm so với số tiền cần có, biểu
+  đồ thu nhập so với trần trả nợ (DTI × thu nhập) và khoản trả góp cao nhất nếu mua ở tháng đó
+  (khoản vay = giá − vốn khả dụng), và biểu đồ
   gốc/lãi theo năm. Sai số mô hình, bảng so sánh, bảng trả nợ và giả định nằm trong các mục
   gập; giải thích ngắn nằm trong dấu (?) cạnh nhãn.
 - **So sánh khu vực** (khi dùng giá mô hình): cùng diện tích và số phòng, mô hình định giá ở
   từng quận (phường có nhiều tin nhất trong dữ liệu huấn luyện; quận đang chọn dùng phường bạn
-  chọn), rồi chạy kịch bản cơ sở: thời gian đủ trả trước, vay được, mua thẳng và thu nhập cần để
-  vay ngay (khoản trả cao nhất ÷ ngưỡng DTI). Quận mô hình báo ít dữ liệu bị bỏ qua.
+  chọn), rồi chạy kịch bản cơ sở: thời gian đủ trả trước, đạt điều kiện trả nợ, mua thẳng và thu
+  nhập tối thiểu theo DTI để vay ngay khi chỉ trả trước mức tối thiểu (khoản trả cao nhất ÷
+  ngưỡng DTI). Quận mô hình báo ít dữ liệu bị bỏ qua.
 - Nếu mô hình không tải được hoặc không dự đoán được (khu vực lạ, diện tích ngoài khoảng),
   app báo lỗi và chuyển sang ô nhập giá tay.
 - Ý tưởng giao diện tham khảo từ các trang tính khả năng mua nhà (NerdWallet, Rocket

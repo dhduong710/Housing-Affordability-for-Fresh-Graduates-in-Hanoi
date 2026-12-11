@@ -142,8 +142,8 @@ for reproduction, evaluation limitations and Member 6 integration.
 
 ## Simulation & App — Member 6
 
-Ước tính sau bao lâu một người mới đi làm vay mua được (hoặc mua thẳng) một căn hộ ở Hà Nội,
-theo 3 kịch bản: thận trọng, cơ sở, lạc quan. Giá căn hộ lấy từ mô hình M5-v2
+Ước tính sau bao lâu một người mới đi làm có khả năng mua một căn hộ ở Hà Nội bằng khoản vay
+(đạt điều kiện trả nợ mô phỏng, không phải ngân hàng duyệt) hoặc mua thẳng, theo 3 kịch bản: thận trọng, cơ sở, lạc quan. Giá căn hộ lấy từ mô hình M5-v2
 (`src.modeling_v2.predict`) hoặc do người dùng tự nhập. Người dùng tự chỉnh được giả định của
 kịch bản cơ sở và so sánh các quận. Báo cáo phần M6 (trả lời RQ4, RQ5):
 [reports/simulation_app.md](reports/simulation_app.md).
@@ -172,8 +172,8 @@ $env:PYTHONUTF8=1
 ```
 
 `test_dashboard.py` chạy thử app không cần trình duyệt: mô hình → 3 kịch bản → trang kết quả,
-nhập giá tay, tự chỉnh giả định kịch bản cơ sở, so sánh khu vực, và khi mô hình lỗi thì app báo
-lỗi rồi chuyển sang ô nhập giá tay.
+nhập giá tay, tự chỉnh giả định kịch bản cơ sở, so sánh khu vực, đổi cách trả trước, mua thẳng
+khi tiết kiệm đủ (không cần vay), và khi mô hình lỗi thì app báo lỗi rồi chuyển sang ô nhập giá tay.
 
 ### File chính
 
@@ -190,9 +190,12 @@ requirements-app.txt                   # streamlit, altair
 ### Giới hạn
 
 - Kết quả là kịch bản theo giả định, không phải ngày mua chắc chắn hay cam kết cho vay của ngân hàng.
+  "Đạt điều kiện trả nợ mô phỏng" chỉ là phép thử DTI của nhóm, không phải ngân hàng duyệt vay.
+- Mặc định trả trước bằng toàn bộ tiền đang có (trừ lệ phí và quỹ dự phòng) để vay ít nhất; tỷ
+  lệ trả trước chỉ là mức tối thiểu. Quỹ dự phòng mặc định 0, người dùng tự nhập trong app.
 - Giá từ mô hình là giá rao bán, không phải giá giao dịch; app hiện sai số của mô hình. Mức giá
   thấp/cao chỉ để chạy kịch bản, không phải khoảng tin cậy.
-- Tăng lương, tăng giá nhà, tỷ lệ trả trước, lãi sau ưu đãi và ngưỡng DTI là giả định của nhóm
+- Tăng lương, tăng giá nhà, trả trước tối thiểu, lãi sau ưu đãi và ngưỡng DTI là giả định của nhóm
   (người dùng chỉnh được trong app cho kịch bản cơ sở); lãi ưu đãi và lệ phí trước bạ là số
   quan sát. Mỗi số ghi rõ loại và nguồn trong `config/simulation_scenarios.csv`. Chưa có
   `financial_assumptions.csv` của M2.

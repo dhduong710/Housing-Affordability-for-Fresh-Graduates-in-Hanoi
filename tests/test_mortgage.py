@@ -81,8 +81,11 @@ class RepaymentScheduleTests(unittest.TestCase):
 
 
 class SimulateHomePurchaseTests(unittest.TestCase):
+    """Hand-worked examples with a fixed down payment (always ratio x price)."""
+
     def simulate(self, **overrides):
         arguments = dict(
+            down_payment_mode="fixed",
             house_price=3_000_000_000,
             monthly_income=50_000_000,
             monthly_expense=15_000_000,
@@ -158,10 +161,12 @@ class SimulateHomePurchaseTests(unittest.TestCase):
         self.assertEqual(annuity, 21)
 
     def test_full_down_payment_needs_no_loan(self):
+        # 100% down payment: the loan is 0, so this is a cash purchase (no schedule).
         result = self.simulate(down_payment_ratio=1.0)
-        self.assertEqual(result["loan"]["loan_amount"], 0)
-        self.assertEqual(result["loan"]["max_payment"], 0)
-        self.assertEqual(result["loan"]["month"], result["milestones"]["cash"]["month"])
+        milestones = result["milestones"]
+        self.assertIsNone(result["loan"])
+        self.assertEqual(milestones["affordable_loan"], {"status": "cash_first", "month": None})
+        self.assertEqual(milestones["down_payment"]["month"], milestones["cash"]["month"])
 
     def test_not_reached_within_horizon(self):
         result = self.simulate(
@@ -187,12 +192,107 @@ class SimulateHomePurchaseTests(unittest.TestCase):
             {"repayment_method": "flat"},
             {"min_monthly_buffer": -1},
             {"rate_schedule": []},
+            {"down_payment_mode": "all"},
+            {"reserve": -1},
         ):
             with self.subTest(overrides=overrides), self.assertRaises(ValueError):
                 self.simulate(**overrides)
-        for overrides in ({"down_payment_ratio": True}, {"loan_term_months": 1.5}):
+        for overrides in (
+            {"down_payment_ratio": True},
+            {"loan_term_months": 1.5},
+            {"reserve": 1.5},
+        ):
             with self.subTest(overrides=overrides), self.assertRaises(TypeError):
                 self.simulate(**overrides)
+
+
+
+class MinimumDownPaymentTests(unittest.TestCase):
+    """Default mode: down_payment_ratio is a minimum; available savings all go in.
+
+    Cases from the team leader's M6 action plan (F01, F02).
+    """
+
+    FLAT_10 = [(None, 0.10)]
+
+    def simulate(self, **overrides):
+        arguments = dict(
+            house_price=3_000_000_000,
+            monthly_income=25_000_000,
+            monthly_expense=10_000_000,
+            initial_savings=2_700_000_000,
+            down_payment_ratio=0.3,
+            loan_term_months=300,
+            rate_schedule=self.FLAT_10,
+            max_dti=0.43,
+        )
+        arguments.update(overrides)
+        return simulate_home_purchase(**arguments)
+
+    def test_savings_above_minimum_reduce_the_loan(self):
+        # 2.7 bn of 3 bn saved: borrow 300m (2.73m/month), affordable now.
+        result = self.simulate()
+        loan = result["loan"]
+        self.assertEqual(result["milestones"]["affordable_loan"], {"status": "reached", "month": 0})
+        self.assertEqual(loan["down_payment"], 2_700_000_000)
+        self.assertEqual(loan["minimum_down_payment"], 900_000_000)
+        self.assertEqual(loan["loan_amount"], 300_000_000)
+        self.assertEqual(loan["first_payment"], monthly_payment(300_000_000, 0.10, 300))
+        self.assertEqual(loan["first_payment"], 2_726_102)
+        # The last month also pays the rounding difference, so it is slightly higher.
+        self.assertLess(loan["max_payment"] - loan["first_payment"], 1_000)
+        # The old fixed rule borrows 2.1 bn (19.08m/month > 43% of 25m): no loan.
+        fixed = self.simulate(down_payment_mode="fixed")
+        self.assertEqual(monthly_payment(2_100_000_000, 0.10, 300), 19_082_716)
+        self.assertIsNone(fixed["loan"])
+        self.assertEqual(fixed["milestones"]["affordable_loan"]["status"], "cash_first")
+
+    def test_ninety_percent_saved_borrows_ten_percent(self):
+        loan = self.simulate()["loan"]
+        self.assertEqual(loan["loan_amount"], loan["house_price"] // 10)
+
+    def test_enough_for_full_price_buys_outright(self):
+        # F02: price 3 bn, savings 3 bn, 100% minimum, no fee or reserve.
+        result = self.simulate(initial_savings=3_000_000_000, down_payment_ratio=1.0)
+        milestones = result["milestones"]
+        self.assertEqual(milestones["cash"], {"status": "reached", "month": 0})
+        self.assertEqual(milestones["down_payment"], {"status": "reached", "month": 0})
+        self.assertEqual(milestones["affordable_loan"], {"status": "cash_first", "month": None})
+        self.assertIsNone(result["loan"])
+        self.assertEqual(len(result["history"]), 1)  # month 0 only
+
+    def test_cash_wins_in_the_same_month(self):
+        # Enough for price + fee: buy outright even though a tiny loan would pass.
+        result = self.simulate(initial_savings=3_015_000_000, transaction_fee=15_000_000)
+        self.assertIsNone(result["loan"])
+        self.assertEqual(result["milestones"]["cash"]["month"], 0)
+        self.assertEqual(result["milestones"]["affordable_loan"]["status"], "cash_first")
+
+    def test_fee_and_reserve_are_kept_out_of_the_down_payment(self):
+        result = self.simulate(transaction_fee=15_000_000, reserve=100_000_000)
+        loan = result["loan"]
+        self.assertEqual(loan["available_funds"], 2_700_000_000 - 15_000_000 - 100_000_000)
+        self.assertEqual(loan["down_payment"], loan["available_funds"])
+        self.assertEqual(loan["loan_amount"], 415_000_000)
+
+    def test_reserve_delays_the_down_payment(self):
+        # 900m minimum: 1 bn saved is enough, but not when 200m must stay in reserve.
+        common = dict(initial_savings=1_000_000_000, monthly_income=100_000_000)
+        self.assertEqual(self.simulate(**common)["milestones"]["down_payment"]["month"], 0)
+        later = self.simulate(reserve=200_000_000, **common)["milestones"]["down_payment"]
+        self.assertGreater(later["month"], 0)
+
+    def test_minimum_mode_never_later_than_fixed(self):
+        for savings in (200_000_000, 900_000_000, 1_500_000_000, 2_700_000_000):
+            minimum = self.simulate(initial_savings=savings)["milestones"]
+            fixed = self.simulate(initial_savings=savings, down_payment_mode="fixed")["milestones"]
+            with self.subTest(savings=savings):
+                self.assertEqual(minimum["down_payment"], fixed["down_payment"])
+                self.assertEqual(minimum["cash"], fixed["cash"])
+                if fixed["affordable_loan"]["month"] is not None:
+                    self.assertLessEqual(
+                        minimum["affordable_loan"]["month"], fixed["affordable_loan"]["month"]
+                    )
 
 
 if __name__ == "__main__":

@@ -185,8 +185,29 @@ class RunScenariosTests(unittest.TestCase):
         self.assertEqual(results["base"]["result"], direct)
 
     def test_three_scenarios_example(self):
-        # Hand-checked: 3 billion VND apartment, income 50m, expense 15m, savings 200m.
-        rows = {row["scenario_id"]: row for row in summary_rows(run_scenarios(SAME_PRICE, **USER))}
+        # 3 billion VND apartment, income 50m, expense 15m, savings 200m. Default
+        # minimum down payment: all savings except the fee go in, loan = price - (S - fee).
+        results = run_scenarios(SAME_PRICE, **USER)
+        rows = {row["scenario_id"]: row for row in summary_rows(results)}
+        self.assertEqual([rows[sid]["loan_month"] for sid in SCENARIO_IDS], [59, 21, 12])
+        self.assertEqual([rows[sid]["cash_month"] for sid in SCENARIO_IDS], [161, 71, 58])
+        self.assertEqual([rows[sid]["down_payment_month"] for sid in SCENARIO_IDS], [35, 21, 12])
+        for sid in SCENARIO_IDS:
+            loan = results[sid]["result"]["loan"]
+            row = results[sid]["result"]["history"][loan["month"]]
+            with self.subTest(scenario=sid):
+                self.assertEqual(loan["loan_amount"], row["house_price"] - (row["savings"] - 15_000_000))
+        self.assertEqual(rows["base"]["loan_amount"], 2_249_972_669)
+        self.assertEqual(rows["base"]["max_payment"], 21_468_781)
+        # Month 12: price 3.06 billion, savings 648.2m - 15m fee go in, loan 2.43 billion.
+        self.assertEqual(rows["optimistic"]["loan_amount"], 2_426_801_500)
+
+    def test_three_scenarios_example_fixed_down_payment(self):
+        # Hand-checked with the down payment fixed at ratio x price.
+        rows = {
+            row["scenario_id"]: row
+            for row in summary_rows(run_scenarios(SAME_PRICE, **USER, down_payment_mode="fixed"))
+        }
         conservative, base, optimistic = rows["conservative"], rows["base"], rows["optimistic"]
         self.assertEqual(conservative["cash_month"], 161)
         self.assertEqual(conservative["down_payment_month"], 35)
@@ -205,8 +226,13 @@ class RunScenariosTests(unittest.TestCase):
     def test_model_prices_example(self):
         rows = summary_rows(run_scenarios(scenario_prices(PREDICTION), **USER))
         self.assertEqual([row["house_price"] for row in rows], [5_320_974_749, 4_220_589_922, 3_412_135_060])
-        self.assertEqual([row["loan_status"] for row in rows], ["not_reached", "cash_first", "reached"])
+        self.assertEqual([row["loan_status"] for row in rows], ["not_reached", "reached", "reached"])
         self.assertEqual([row["down_payment_month"] for row in rows], [80, 30, 14])
+        self.assertEqual([row["loan_month"] for row in rows], [None, 47, 14])
+        fixed = summary_rows(
+            run_scenarios(scenario_prices(PREDICTION), **USER, down_payment_mode="fixed")
+        )
+        self.assertEqual([row["loan_status"] for row in fixed], ["not_reached", "cash_first", "reached"])
 
     def test_fee_follows_each_scenario_price(self):
         results = run_scenarios(scenario_prices(PREDICTION), **USER)
