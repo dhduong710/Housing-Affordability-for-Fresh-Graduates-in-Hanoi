@@ -295,5 +295,57 @@ class MinimumDownPaymentTests(unittest.TestCase):
                     )
 
 
+class GrowingCostsTests(unittest.TestCase):
+    """Team plan F07/F08: expenses grow yearly, the fee follows the price."""
+
+    def simulate(self, **overrides):
+        arguments = dict(
+            house_price=3_000_000_000,
+            monthly_income=40_000_000,
+            monthly_expense=10_000_000,
+            initial_savings=200_000_000,
+            down_payment_ratio=0.3,
+            loan_term_months=300,
+            rate_schedule=[(None, 0.10)],
+            max_dti=0.5,
+            annual_salary_growth=0.05,
+            annual_house_price_growth=0.05,
+            annual_expense_growth=0.04,
+            transaction_fee_rate=0.005,
+        )
+        arguments.update(overrides)
+        return simulate_home_purchase(**arguments)
+
+    def test_loan_uses_costs_of_the_purchase_month(self):
+        result = self.simulate()
+        loan = result["loan"]
+        row = result["history"][loan["month"]]
+        self.assertGreater(loan["month"], 12)
+        self.assertEqual(loan["expense"], row["expense"])
+        self.assertGreater(loan["expense"], 10_000_000)
+        self.assertEqual(loan["transaction_fee"], row["transaction_fee"])
+        self.assertEqual(loan["transaction_fee"], round(row["house_price"] * 0.005))
+        self.assertEqual(loan["monthly_buffer"], loan["income"] - loan["expense"] - loan["max_payment"])
+        self.assertEqual(loan["down_payment"], row["savings"] - row["transaction_fee"])
+
+    def test_buffer_checked_with_grown_expenses(self):
+        # Buffer 12.5m. Flat expenses: month 27 passes (44.1 - 10 - 21.07 = 13.03m).
+        # With 4%/year, month 27 expenses are 10.82m, leaving 12.15m: too little,
+        # so the loan passes only at month 29 (smaller loan, 12.50m left).
+        flat = self.simulate(annual_expense_growth=0.0, min_monthly_buffer=12_500_000)
+        rising = self.simulate(annual_expense_growth=0.04, min_monthly_buffer=12_500_000)
+        self.assertEqual(flat["loan"]["month"], 27)
+        self.assertEqual(flat["loan"]["monthly_buffer"], 13_031_097)
+        self.assertEqual(rising["history"][27]["expense"], 10_816_000)
+        self.assertEqual(rising["loan"]["month"], 29)
+        self.assertEqual(rising["loan"]["expense"], 10_816_000)
+        self.assertGreaterEqual(rising["loan"]["monthly_buffer"], 12_500_000)
+
+    def test_month_zero_uses_starting_expense(self):
+        result = self.simulate(initial_savings=2_700_000_000)
+        self.assertEqual(result["loan"]["month"], 0)
+        self.assertEqual(result["loan"]["expense"], 10_000_000)
+
+
 if __name__ == "__main__":
     unittest.main()

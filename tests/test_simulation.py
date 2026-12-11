@@ -105,6 +105,69 @@ class SimulateCashPurchaseTests(unittest.TestCase):
         self.assertEqual(history[12]["income"], 100)
         self.assertEqual(history[13]["income"], 110)
 
+    def test_expenses_grow_after_twelve_months(self):
+        # Team plan F07: E0 = 10m, 3%/year -> month 12 = 10m, month 13 = 10.3m.
+        result = simulate_cash_purchase(
+            UNREACHABLE, 0, 10_000_000, 10**12, max_months=25, annual_expense_growth=0.03
+        )
+        history = result["history"]
+        self.assertEqual(history[0]["expense"], 0)
+        self.assertEqual(history[1]["expense"], 10_000_000)
+        self.assertEqual(history[12]["expense"], 10_000_000)
+        self.assertEqual(history[13]["expense"], 10_300_000)
+        self.assertEqual(history[25]["expense"], 10_609_000)
+
+    def test_zero_expense_growth_matches_old_rule(self):
+        arguments = dict(max_months=120, annual_salary_growth=0.07, annual_savings_rate=0.06)
+        old = simulate_cash_purchase(900_000_000, 20_000_000, 8_000_000, 50_000_000, **arguments)
+        new = simulate_cash_purchase(
+            900_000_000, 20_000_000, 8_000_000, 50_000_000, annual_expense_growth=0.0, **arguments
+        )
+        self.assertEqual(old, new)
+        self.assertTrue(all(row["expense"] == 8_000_000 for row in new["history"][1:]))
+
+    def test_expense_growth_delays_purchase(self):
+        flat = calculate_months_to_buy(300_000_000, 15_000_000, 5_000_000, 100_000_000)
+        rising = calculate_months_to_buy(
+            300_000_000, 15_000_000, 5_000_000, 100_000_000, annual_expense_growth=0.5
+        )
+        self.assertEqual(flat, 20)
+        self.assertGreater(rising, flat)
+
+    def test_fee_follows_the_price_of_each_month(self):
+        # Team plan F08: f = 0.5%; price 4 bn -> fee 20m, price 8 bn -> fee 40m.
+        result = simulate_cash_purchase(
+            4_000_000_000, 0, 0, 0, max_months=12, annual_house_price_growth=1.0,
+            transaction_fee_rate=0.005,
+        )
+        history = result["history"]
+        self.assertEqual(history[0]["transaction_fee"], 20_000_000)
+        self.assertEqual(history[12]["house_price"], 8_000_000_000)
+        self.assertEqual(history[12]["transaction_fee"], 40_000_000)
+        self.assertEqual(history[12]["target_price"], 8_040_000_000)
+
+    def test_fee_rate_without_price_growth_matches_fixed_fee(self):
+        fixed = simulate_cash_purchase(3_000_000_000, 50_000_000, 15_000_000, 200_000_000,
+                                       transaction_fee=15_000_000)
+        rate = simulate_cash_purchase(3_000_000_000, 50_000_000, 15_000_000, 200_000_000,
+                                      transaction_fee_rate=0.005)
+        self.assertEqual(fixed, rate)
+
+    def test_fixed_fee_and_fee_rate_are_not_added_together(self):
+        with self.assertRaises(ValueError):
+            simulate_cash_purchase(200, 15, 5, 100, transaction_fee=1, transaction_fee_rate=0.01)
+        with self.assertRaises(ValueError):
+            simulate_cash_purchase(200, 15, 5, 100, transaction_fee_rate=1.0)
+
+    def test_deficit_stays_negative(self):
+        # Team plan F09: expenses above income make savings negative; the deficit is
+        # kept (no consumer-loan interest) and is never counted as savings.
+        result = simulate_cash_purchase(
+            UNREACHABLE, 10, 15, 12, max_months=4, annual_savings_rate=0.12
+        )
+        self.assertEqual([row["savings"] for row in result["history"]], [12, 7, 2, -3, -8])
+        self.assertIsNone(result["months_to_buy"])
+
     def test_house_price_compounds_monthly(self):
         result = simulate_cash_purchase(
             1200, 0, 0, 0, max_months=24, annual_house_price_growth=0.21
@@ -147,6 +210,8 @@ class SimulateCashPurchaseTests(unittest.TestCase):
             "annual_savings_rate",
             "annual_salary_growth",
             "annual_house_price_growth",
+            "annual_expense_growth",
+            "transaction_fee_rate",
         )
         for name in rate_names:
             for value in (-0.01, float("nan"), float("inf")):

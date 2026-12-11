@@ -15,10 +15,12 @@ tiền mua một căn nhà, không vay ngân hàng.
 | `monthly_expense` | Chi tiêu mỗi tháng (VND) | bắt buộc |
 | `initial_savings` | Tiền tiết kiệm ban đầu (VND) | bắt buộc |
 | `max_months` | Số tháng tối đa khảo sát | 600 (50 năm) |
-| `transaction_fee` | Phí giao dịch khi mua (VND) | 0 |
+| `transaction_fee` | Phí giao dịch cố định khi mua (VND) | 0 |
+| `transaction_fee_rate` | Phí theo tỷ lệ giá nhà ở tháng mua (0.005 = 0,5%); không dùng cùng `transaction_fee` | 0 |
 | `annual_savings_rate` | Lãi suất tiết kiệm/năm, dạng thập phân (0.06 = 6%) | 0 |
 | `annual_salary_growth` | Tốc độ tăng lương/năm | 0 |
 | `annual_house_price_growth` | Tốc độ tăng giá nhà/năm | 0 |
+| `annual_expense_growth` | Tốc độ tăng chi tiêu/năm (ví dụ lạm phát) | 0 |
 
 ## Giả định
 
@@ -30,19 +32,23 @@ tiền mua một căn nhà, không vay ngân hàng.
    tháng). Chỉ tính trên số dư dương; số dư âm không phát sinh lãi.
 4. **Làm tròn:** lãi, lương sau khi tăng và giá nhà được làm tròn đến 1 VND theo kiểu
    ROUND_HALF_UP (0,5 làm tròn lên), dùng `Decimal` để tránh sai số dấu phẩy động.
-5. **Tăng lương theo bậc:** lương giữ nguyên trong 12 tháng đầu, tăng ở tháng 13,
-   25, 37… Lương tháng m = lương ban đầu × (1 + tăng lương)^((m − 1) // 12).
+5. **Tăng lương và chi tiêu theo bậc:** giữ nguyên trong 12 tháng đầu, tăng ở tháng 13,
+   25, 37… Lương tháng m = lương ban đầu × (1 + tăng lương)^((m − 1) // 12); chi tiêu
+   tính cùng cách với `annual_expense_growth` (10 triệu, 3%/năm → tháng 12: 10 triệu,
+   tháng 13: 10,3 triệu). Mức tăng 0 cho đúng kết quả cũ.
 6. **Giá nhà tăng liên tục theo tháng:** giá tháng m = giá ban đầu × (1 + tăng giá)^(m / 12).
    Ví dụ 1.200 VND tăng 21%/năm → tháng 12: 1.452, tháng 24: 1.757.
-7. **Mục tiêu mua:** cần có giá nhà tại tháng đó + phí giao dịch. Tháng mua là tháng
-   đầu tiên số dư ≥ mục tiêu (có thể là tháng 0).
+7. **Mục tiêu mua:** cần có giá nhà tại tháng đó + phí giao dịch của tháng đó (phí cố
+   định, hoặc tỷ lệ × giá tháng đó: 0,5% của 4 tỷ là 20 triệu, của 8 tỷ là 40 triệu).
+   Tháng mua là tháng đầu tiên số dư ≥ mục tiêu (có thể là tháng 0).
 8. **Giới hạn thời gian:** nếu hết `max_months` mà chưa đủ tiền thì trả về `None`.
    `None` chỉ có nghĩa "không mua được trong khoảng thời gian và giả định đã chọn".
 9. **Lịch sử:** mỗi tháng một dòng gồm `month`, `income`, `expense`, `interest`,
-   `savings`, `house_price`, `target_price`. Mua được ở tháng m thì có m + 1 dòng;
+   `savings`, `house_price`, `transaction_fee`, `target_price`. Mua được ở tháng m thì có m + 1 dòng;
    trả về `None` thì có `max_months` + 1 dòng.
 10. **Số dư âm:** khi chi tiêu lớn hơn thu nhập, số dư có thể âm. Đây chỉ là kết quả
-    phép tính dòng tiền, không mô phỏng khoản vay hay khả năng chi tiêu thực tế.
+    phép tính dòng tiền, không mô phỏng khoản vay hay khả năng chi tiêu thực tế: không
+    tính lãi vay tiêu dùng và số âm không được coi là tiền để mua nhà. App hiện cảnh báo.
 
 ## Khác biệt so với công thức trong kế hoạch nhóm
 
@@ -53,11 +59,12 @@ mọi tham số tùy chọn bằng 0, và mở rộng thêm:
 - cộng lãi tiết kiệm (chỉ trên số dư dương);
 - lương tăng theo bậc mỗi 12 tháng;
 - giá nhà tăng dần theo tháng;
-- cộng phí giao dịch vào mục tiêu cần đạt;
+- chi tiêu tăng theo bậc mỗi 12 tháng (tùy chọn);
+- cộng phí giao dịch vào mục tiêu cần đạt (cố định hoặc theo giá tháng mua);
 - trả về lịch sử từng tháng để vẽ biểu đồ.
 
 Vay ngân hàng được mô phỏng riêng trong `mortgage.py`, ba kịch bản và giá nhà từ mô hình
-ML trong `scenarios.py` (xem các phần dưới). Chưa mô phỏng: lạm phát chi tiêu, thuế, bảo hiểm.
+ML trong `scenarios.py` (xem các phần dưới). Chưa mô phỏng: thuế, bảo hiểm, dòng tiền sau khi mua.
 
 ## Mua nhà có vay ngân hàng (`mortgage.py`)
 
@@ -150,10 +157,10 @@ của M2 cùng định dạng, chỉ cần truyền đường dẫn mới vào `
 Nguồn và ghi chú của từng con số nằm trong file CSV. Dòng ghi `assumed` là giả định của
 nhóm, không phải dự báo.
 
-1. **Tài chính người dùng:** thu nhập, chi tiêu và tiết kiệm ban đầu do người dùng nhập,
-   giống nhau ở cả 3 kịch bản.
-2. **Lệ phí trước bạ:** 0,5% × giá nhà lúc bắt đầu (Nghị định 10/2022/NĐ-CP, Điều 8).
-   Chưa tính các chi phí mua nhà khác.
+1. **Tài chính người dùng:** thu nhập, chi tiêu, mức tăng chi tiêu (`annual_expense_growth`,
+   mặc định 0) và tiết kiệm ban đầu do người dùng nhập, giống nhau ở cả 3 kịch bản.
+2. **Lệ phí trước bạ:** 0,5% × giá nhà ở tháng mua (Nghị định 10/2022/NĐ-CP, Điều 8),
+   truyền vào simulator bằng `transaction_fee_rate`. Chưa tính các chi phí mua nhà khác.
 3. **Giá cao/thấp của mô hình** không phải khoảng tin cậy, chỉ dùng để phân tích kịch bản
    (theo `README_ML_FINAL.md`).
 4. **Cách trả nợ** không thuộc kịch bản: mặc định trả góp đều, đổi được bằng `overrides`.
@@ -165,8 +172,8 @@ Ví dụ: nhập tay giá 3 tỷ, thu nhập 50 triệu, chi tiêu 15 triệu, t
 | Mốc | Thận trọng | Cơ sở | Lạc quan |
 |---|---|---|---|
 | Đủ trả trước tối thiểu | tháng 35 | tháng 21 | tháng 12 |
-| Đạt điều kiện trả nợ mô phỏng | tháng 59 | tháng 21 | tháng 12 |
-| Đủ tiền mua tiền mặt | tháng 161 | tháng 71 | tháng 58 |
+| Đạt điều kiện trả nợ mô phỏng | tháng 60 | tháng 21 | tháng 12 |
+| Đủ tiền mua tiền mặt | tháng 163 | tháng 71 | tháng 58 |
 
 ## App (`app.py`)
 
@@ -180,25 +187,34 @@ $env:PYTHONUTF8=1
 ```
 
 - **Thanh bên:** (1) căn hộ: chọn quận, phường, diện tích, số phòng để mô hình dự đoán giá,
-  hoặc tự nhập giá; (2) thu nhập thực nhận, chi tiêu, tiền tiết kiệm; (3) giả định kịch bản
-  cơ sở: lương tăng, giá nhà tăng, trả trước tối thiểu, kỳ hạn vay, lãi ưu đãi và số tháng ưu đãi,
-  lãi sau ưu đãi, ngưỡng DTI. Mặc định là số trong file cấu hình; nút "Về mặc định" đặt lại.
+  hoặc tự nhập giá; (2) thu nhập thực nhận, chi tiêu, chi tiêu tăng mỗi năm, tiền tiết kiệm;
+  (3) giả định kịch bản cơ sở: lương tăng, giá nhà tăng, trả trước tối thiểu, kỳ hạn vay, lãi
+  ưu đãi và số tháng ưu đãi, lãi sau ưu đãi, ngưỡng DTI, lãi tiết kiệm, lệ phí khi mua. Mặc định là số trong file cấu hình; nút "Về mặc định" đặt lại.
   Kịch bản thận trọng và lạc quan giữ nguyên để so sánh; (4) tùy chọn: cách trả trước (dùng
   hết tiền có, mặc định; hoặc đúng tỷ lệ tối thiểu), quỹ dự phòng, cách trả nợ, lãi sau
   ưu đãi cao hơn dự kiến (kiểm tra sức chịu đựng, cả 3 kịch bản), tiền tối thiểu còn lại mỗi
   tháng, số năm mô phỏng (mặc định 30).
-- **Trang chính:** câu trả lời của kịch bản cơ sở bằng một con số to (ghi "giả định bạn chỉnh"
+- **Đầu trang:** thanh đỏ HUST · SOICT · IT4142E và tên đề tài, rồi 3 tab: lập kế hoạch mua
+  nhà; khám phá dữ liệu (hình và số liệu EDA của M4, hiển thị nguyên bản); mô hình & đánh giá
+  (đọc `models/v2/model_metadata.json` và các file trong `results/` của M5, không tính lại).
+  Màu đỏ `#a6192e` và vàng `#f2c75c` là màu tự chọn gần với nhận diện HUST, không phải mã màu
+  chính thức.
+- **Tab lập kế hoạch:** câu trả lời của kịch bản cơ sở bằng một con số to (ghi "giả định bạn chỉnh"
   khi đã đổi giả định); giá mức cao/giữa/thấp; 3 thẻ thời gian (đạt điều kiện trả nợ mô phỏng,
-  đủ trả trước, mua thẳng); mỗi kịch bản có biểu đồ tiền tiết kiệm so với số tiền cần có, biểu
-  đồ thu nhập so với trần trả nợ (DTI × thu nhập) và khoản trả góp cao nhất nếu mua ở tháng đó
-  (khoản vay = giá − vốn khả dụng), và biểu đồ
-  gốc/lãi theo năm. Sai số mô hình, bảng so sánh, bảng trả nợ và giả định nằm trong các mục
+  đủ trả trước, mua thẳng); cảnh báo khi thu nhập không lớn hơn chi tiêu hoặc tiền tiết kiệm
+  bị âm. Mỗi kịch bản có: khoản vay ở tháng mua (giá, trả trước tối thiểu và thực tế, lệ phí,
+  khoản vay, trả tháng đầu và cao nhất, DTI, tiền dư) hoặc lý do chưa vay được (điều kiện nào
+  chưa đạt); biểu đồ tiền tiết kiệm so với số tiền cần có; biểu đồ thu nhập so với trần trả nợ
+  (DTI × thu nhập), trần theo tiền dư (thu nhập − chi tiêu − tiền dư tối thiểu) và khoản trả
+  góp cao nhất nếu mua ở tháng đó (khoản vay = giá − vốn khả dụng); và biểu đồ gốc/lãi theo năm. Sai số mô hình, bảng so sánh, bảng trả nợ và giả định nằm trong các mục
   gập; giải thích ngắn nằm trong dấu (?) cạnh nhãn.
 - **So sánh khu vực** (khi dùng giá mô hình): cùng diện tích và số phòng, mô hình định giá ở
   từng quận (phường có nhiều tin nhất trong dữ liệu huấn luyện; quận đang chọn dùng phường bạn
   chọn), rồi chạy kịch bản cơ sở: thời gian đủ trả trước, đạt điều kiện trả nợ, mua thẳng và thu
-  nhập tối thiểu theo DTI để vay ngay khi chỉ trả trước mức tối thiểu (khoản trả cao nhất ÷
-  ngưỡng DTI). Quận mô hình báo ít dữ liệu bị bỏ qua.
+  nhập tối thiểu (DTI) để vay ngay khi chỉ trả trước mức tối thiểu (khoản trả cao nhất ÷
+  ngưỡng DTI). Trên biểu đồ, chấm đặc là đã đạt, vòng rỗng ở mốc cuối là chưa đạt trong thời
+  gian mô phỏng; không có chấm "đạt điều kiện trả nợ" nghĩa là mua thẳng trước. Quận mô hình
+  báo ít dữ liệu bị bỏ qua.
 - Nếu mô hình không tải được hoặc không dự đoán được (khu vực lạ, diện tích ngoài khoảng),
   app báo lỗi và chuyển sang ô nhập giá tay.
 - Ý tưởng giao diện tham khảo từ các trang tính khả năng mua nhà (NerdWallet, Rocket

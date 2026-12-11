@@ -162,7 +162,8 @@ def run_scenarios(
     scenarios: output of load_scenarios(); the default config is read if None.
     overrides: simulate_home_purchase keyword arguments applied to every
     scenario, e.g. repayment_method="declining", min_monthly_buffer=5_000_000.
-    The transaction fee is transaction_fee_ratio x the starting house price.
+    The transaction fee is transaction_fee_ratio x the house price in the month
+    of purchase (it grows with the price).
     Income, expense and savings are the user's own numbers, the same in all
     three scenarios.
     """
@@ -181,9 +182,7 @@ def run_scenarios(
             "loan_term_months": parameters["loan_term_months"],
             "rate_schedule": rate_schedule(parameters),
             "max_dti": parameters["max_dti"],
-            "transaction_fee": _round_vnd(
-                Decimal(price) * Decimal(str(parameters["transaction_fee_ratio"]))
-            ),
+            "transaction_fee_rate": parameters["transaction_fee_ratio"],
             "annual_savings_rate": parameters["annual_savings_rate"],
             "annual_salary_growth": parameters["annual_salary_growth"],
             "annual_house_price_growth": parameters["annual_house_price_growth"],

@@ -18,12 +18,15 @@ from src.simulation.dashboard import (
     format_months,
     format_percent,
     format_vnd,
+    deficit_month,
     from_percent,
     headline_parts,
     highest_payment,
     income_frame,
     largest_wards,
+    loan_gap_text,
     loan_income_needed,
+    loan_kpis,
     loan_milestone_text,
     savings_frame,
     shift_post_promo_rate,
@@ -158,8 +161,8 @@ class TableTests(unittest.TestCase):
         self.assertEqual(frame.loc["Trả trước tối thiểu", "Cơ sở"], "980,2 triệu")
         self.assertEqual(frame.loc["Trả trước thực tế + phí", "Cơ sở"], "1,03 tỷ")
         self.assertEqual(frame.loc[label, "Cơ sở"], "Tháng 21 (1 năm 9 tháng)")
-        self.assertEqual(frame.loc[label, "Thận trọng"], "Tháng 59 (4 năm 11 tháng)")
-        self.assertEqual(frame.loc["Trả nợ / thu nhập (DTI)", "Thận trọng"], "35,9% (ngưỡng 36%)")
+        self.assertEqual(frame.loc[label, "Thận trọng"], "Tháng 60 (5 năm)")
+        self.assertEqual(frame.loc["Trả nợ / thu nhập (DTI)", "Thận trọng"], "35,8% (ngưỡng 36%)")
         fixed = comparison_frame(run_scenarios(SAME_PRICE, **USER, down_payment_mode="fixed"))
         self.assertEqual(fixed.loc[label, "Thận trọng"], "Mua thẳng trước")
         self.assertEqual(fixed.loc["Trả nợ / thu nhập (DTI)", "Thận trọng"], "ngưỡng 36%")
@@ -233,7 +236,9 @@ class BaseInputTests(unittest.TestCase):
     def test_bad_values_raise_error(self):
         scenarios = load_scenarios()
         for values, error in (
-            ({"annual_savings_rate": 0.05}, ValueError),
+            ({"loan_term_months_typo": 300}, ValueError),
+            ({"annual_savings_rate": -0.01}, ValueError),
+            ({"transaction_fee_ratio": 1.0}, ValueError),
             ({"down_payment_ratio": 0}, ValueError),
             ({"max_dti": 1.5}, ValueError),
             ({"post_promo_rate": -0.01}, ValueError),
@@ -277,7 +282,10 @@ class LoanTestTests(unittest.TestCase):
         needed = at_loan["Trả góp nếu mua tháng đó"]
         self.assertAlmostEqual(needed, loan["max_payment"] / 1e6, places=2)
         self.assertLessEqual(needed, at_loan["Trần trả nợ"])
-        self.assertEqual(len(frame), 3 * (len(item["result"]["history"]) - 1))  # no month 0
+        # Buffer ceiling: income - that month's expense - minimum buffer (0 here).
+        self.assertAlmostEqual(at_loan["Trần theo tiền dư"], (loan["income"] - loan["expense"]) / 1e6)
+        self.assertLessEqual(needed, at_loan["Trần theo tiền dư"])
+        self.assertEqual(len(frame), 4 * (len(item["result"]["history"]) - 1))  # no month 0
 
 
 class ZeroLoanTests(unittest.TestCase):
@@ -297,6 +305,56 @@ class ZeroLoanTests(unittest.TestCase):
         frame = comparison_frame(results)
         self.assertEqual(frame.loc["Khoản vay", "Cơ sở"], "–")
         self.assertEqual(frame.loc["Đạt điều kiện trả nợ mô phỏng", "Cơ sở"], "Mua thẳng trước")
+
+
+class LoanKpiTests(unittest.TestCase):
+    """Team plan U03 (loan KPIs) and F09 (deficit warning)."""
+
+    def test_loan_kpis_of_base_scenario(self):
+        item = run_scenarios(SAME_PRICE, **USER)["base"]
+        loan = item["result"]["loan"]
+        kpis = dict(loan_kpis(item))
+        self.assertEqual(kpis["Mua sau"], "1 năm 9 tháng")
+        self.assertEqual(kpis["Giá lúc mua"], "3,27 tỷ")
+        self.assertEqual(kpis["Trả trước tối thiểu"], "980,2 triệu")
+        self.assertEqual(kpis["Trả trước thực tế"], "1,02 tỷ")
+        self.assertEqual(kpis["Lệ phí"], "16,3 triệu")
+        self.assertEqual(kpis["Khoản vay"], "2,25 tỷ")
+        self.assertEqual(kpis["Trả tháng đầu"], format_vnd(loan["first_payment"]))
+        self.assertEqual(kpis["Trả cao nhất"], "21,5 triệu")
+        self.assertEqual(kpis["Trả nợ / thu nhập (ngưỡng 43%)"], "40,2%")
+        self.assertEqual(kpis["Tiền dư mỗi tháng"], format_vnd(loan["monthly_buffer"]))
+
+    def test_no_kpis_and_a_reason_without_loan(self):
+        fixed = run_scenarios(SAME_PRICE, **USER, down_payment_mode="fixed")["conservative"]
+        self.assertEqual(loan_kpis(fixed), [])
+        self.assertEqual(
+            loan_gap_text(fixed, 600),
+            "Mua thẳng trước: tháng 163 (13 năm 7 tháng) đã đủ tiền mua thẳng (giá + phí), "
+            "nên không cần vay.",
+        )
+        self.assertEqual(loan_gap_text(run_scenarios(SAME_PRICE, **USER)["base"], 600), "")
+
+    def test_reason_names_the_failing_condition(self):
+        poor = run_scenarios(SAME_PRICE, 12_000_000, 10_000_000, 0, max_months=24)["base"]
+        self.assertEqual(
+            loan_gap_text(poor, 24), "Không đạt trong 2 năm: chưa đủ tiền trả trước tối thiểu."
+        )
+        # Savings cover the minimum, but the payment is too high for this income and
+        # leaves less than nothing after expenses.
+        tight = run_scenarios(
+            SAME_PRICE, 20_000_000, 5_000_000, 1_000_000_000, max_months=12
+        )["base"]
+        text = loan_gap_text(tight, 12)
+        self.assertTrue(text.startswith("Không đạt trong 1 năm. Ở tháng cuối mô phỏng (tháng 12)"))
+        self.assertIn("khoản trả cao nhất 18,3 triệu vượt trần DTI 8,6 triệu", text)
+        self.assertIn("tiền dư -3,3 triệu thấp hơn mức tối thiểu", text)
+        self.assertNotIn("chưa đủ trả trước", text)
+
+    def test_deficit_month(self):
+        short = run_scenarios(SAME_PRICE, 10_000_000, 12_000_000, 50_000_000, max_months=60)
+        self.assertEqual(deficit_month(short), 31)  # 50m lasts 25 months of -2m, plus interest
+        self.assertIsNone(deficit_month(run_scenarios(SAME_PRICE, **USER)))
 
 
 class DistrictTests(unittest.TestCase):
@@ -325,12 +383,23 @@ class DistrictTests(unittest.TestCase):
         self.assertEqual(table["Quận/huyện"].tolist(), ["Hà Đông (đang chọn)", "Ba Đình"])
         self.assertEqual(table["Mua thẳng"].tolist(), ["14 năm 6 tháng", "Không đạt trong 30 năm"])
         self.assertEqual(table["Đạt điều kiện trả nợ"].tolist(), ["Mua thẳng trước"] * 2)
-        self.assertEqual(table["Thu nhập tối thiểu theo DTI"].tolist()[0], "65,6 triệu")
+        self.assertEqual(table["Thu nhập tối thiểu (DTI)"].tolist()[0], "65,6 triệu")
         chart = district_chart_frame(rows, 360)
         cash = chart[chart["Mốc"] == "Mua thẳng"].set_index("Quận/huyện")
         self.assertEqual(cash.loc["Ba Đình", "Năm"], 30)
         self.assertFalse(cash.loc["Ba Đình", "Đạt"])
         self.assertEqual(cash.loc["Hà Đông", "Thứ tự"], 0)
+        self.assertEqual(cash.loc["Ba Đình", "Trạng thái"], "Không đạt trong 30 năm")
+        # Cash first: no point for the loan milestone (team plan U04).
+        self.assertNotIn("Đạt điều kiện trả nợ", chart["Mốc"].tolist())
+        rows[1]["milestones"]["affordable_loan"] = {"status": "reached", "month": 120}
+        rows[0]["milestones"]["affordable_loan"] = {"status": "not_reached", "month": None}
+        loan = district_chart_frame(rows, 360)
+        loan = loan[loan["Mốc"] == "Đạt điều kiện trả nợ"].set_index("Quận/huyện")
+        self.assertEqual(loan.loc["Hà Đông", "Năm"], 10)
+        self.assertTrue(loan.loc["Hà Đông", "Đạt"])
+        self.assertFalse(loan.loc["Ba Đình", "Đạt"])
+        self.assertEqual(loan.loc["Ba Đình", "Năm"], 30)
 
 
 @unittest.skipUnless(importlib.util.find_spec("streamlit"), "streamlit is not installed")
@@ -352,7 +421,7 @@ class AppSmokeTests(unittest.TestCase):
         self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
         label = "Đạt điều kiện trả nợ mô phỏng"
         loan_values = [m.value for m in app.metric if m.label == label]
-        self.assertEqual(loan_values, ["4 năm 11 tháng", "1 năm 9 tháng", "1 năm"])
+        self.assertEqual(loan_values, ["5 năm", "1 năm 9 tháng", "1 năm"])
         # The old rule (down payment fixed at the minimum ratio) is still available.
         app.radio(key="down_mode").set_value("Đúng tỷ lệ tối thiểu").run()
         loan_values = [m.value for m in app.metric if m.label == label]
@@ -395,6 +464,44 @@ class AppSmokeTests(unittest.TestCase):
             [m.value for m in app.metric if m.label == label][1], "Mua thẳng trước"
         )
 
+    def test_app_warns_about_deficit_and_shows_loan_kpis(self):
+        # Team plan F09, U03, U05: expenses above income, then the new inputs.
+        from streamlit.testing.v1 import AppTest
+
+        app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+        app.number_input(key="expense").set_value(40.0).run()
+        self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
+        warnings = [w.value for w in app.warning]
+        self.assertTrue(any("Thu nhập không lớn hơn chi tiêu" in w for w in warnings), warnings)
+        self.assertTrue(any("bị âm từ tháng" in w for w in warnings), warnings)
+        app.number_input(key="expense").set_value(10.0).run()
+        app.number_input(key="expense_growth").set_value(3.0).run()
+        app.number_input(key="savings_rate").set_value(5.0).run()
+        app.number_input(key="fee_rate").set_value(1.0).run()
+        self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
+        self.assertEqual(len(app.warning), 0, [w.value for w in app.warning])
+        # The conservative scenario has no loan: the reason is shown instead of KPIs.
+        self.assertTrue(any("Không đạt trong 30 năm" in i.value for i in app.info))
+        kpi_html = [h.value for h in app.get("html") if "Trả trước thực tế" in h.value]
+        self.assertEqual(len(kpi_html), 2)  # base and optimistic loans
+
+    def test_app_shows_data_and_model_tabs(self):
+        # Team plan U01-U02: header and the three tabs; EDA and ML are read from files.
+        from streamlit.testing.v1 import AppTest
+
+        app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+        self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
+        labels = [t.label for t in app.tabs]
+        for label in ("Lập kế hoạch mua nhà", "Khám phá dữ liệu", "Mô hình & đánh giá"):
+            self.assertIn(label, labels)
+        self.assertTrue(any("HUST" in h.value for h in app.get("html")))
+        self.assertEqual(len(app.get("image")), 8)  # the 8 EDA figures
+        tables = [frame.value for frame in app.dataframe]
+        comparison = [t for t in tables if "Holdout MAE (tỷ)" in t.columns][0]
+        self.assertEqual(comparison["Mô hình"].tolist(), ["RF v1", "LightGBM v2"])
+        self.assertEqual(comparison["CV MAE (tỷ)"].tolist(), ["1,437", "1,254"])
+        self.assertEqual(comparison["Holdout MAE (tỷ)"].tolist(), ["1,403", "1,265"])
+
     def test_app_falls_back_to_manual_price_when_model_fails(self):
         import streamlit as st
         from streamlit.testing.v1 import AppTest
@@ -405,8 +512,9 @@ class AppSmokeTests(unittest.TestCase):
             app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
         st.cache_resource.clear()
         self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
-        self.assertEqual(len(app.error), 1)
-        self.assertIn("Model hash mismatch", app.error[0].value)
+        # One error in the sidebar, one in the model tab.
+        self.assertEqual(len(app.error), 2)
+        self.assertTrue(all("Model hash mismatch" in e.value for e in app.error))
         self.assertEqual(app.number_input(key="manual_price").value, 3.0)
         prices = [m.value for m in app.metric if m.label == "Giá bạn nhập"]
         self.assertEqual(prices, ["3,00 tỷ"])

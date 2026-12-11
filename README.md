@@ -148,7 +148,12 @@ for reproduction, evaluation limitations and Member 6 integration.
 kịch bản cơ sở và so sánh các quận. Báo cáo phần M6 (trả lời RQ4, RQ5):
 [reports/simulation_app.md](reports/simulation_app.md).
 
-### Cài đặt và chạy app (Python 3.12, PowerShell)
+### Cài đặt và chạy app (Python 3.12)
+
+Mô hình M5-v2 được tạo bằng Python 3.12.4 (`python_version` trong `models/v2/model_metadata.json`)
+và cần đúng LightGBM 4.6.0. App và test đã chạy được với Python 3.12.9 trên Windows.
+
+Windows (PowerShell):
 
 ```powershell
 python -m venv .venv
@@ -157,9 +162,23 @@ $env:PYTHONUTF8=1
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-App mở ở http://localhost:8501. Ảnh chụp: [trang mặc định](results/m6/m6_app_overview.png),
+WSL / Linux (bash):
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt -r requirements-ml.txt \
+  -r requirements-ml-v2.txt -r requirements-app.txt
+python -m pip check
+python -m streamlit run app.py
+```
+
+App mở ở http://localhost:8501, có 3 tab: lập kế hoạch mua nhà, khám phá dữ liệu (hình EDA của M4)
+và mô hình & đánh giá (số liệu M5 đọc từ file). Ảnh chụp:
+[trang mặc định](results/m6/m6_app_overview.png),
 [giá nhập tay](results/m6/m6_app_manual_price.png),
-[so sánh khu vực](results/m6/m6_app_districts.png).
+[so sánh khu vực](results/m6/m6_app_districts.png),
+[tab dữ liệu](results/m6/m6_app_data_tab.png), [tab mô hình](results/m6/m6_app_model_tab.png).
 
 ### Kiểm thử
 
@@ -171,9 +190,21 @@ $env:PYTHONUTF8=1
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_dashboard.py" -v
 ```
 
+Trên WSL/Linux (đã `source .venv/bin/activate`), chạy cùng lúc 4 file M6 và test của M5:
+
+```bash
+python -m unittest tests.test_simulation tests.test_mortgage tests.test_scenarios tests.test_dashboard tests.test_ml_v2 -v
+```
+
+Kết quả mong đợi: 117 test OK. Lệnh `unittest discover -s tests` không có `-p` sẽ chạy cả test thu
+thập dữ liệu của các thành viên khác (cần thêm Playwright/trình duyệt); test nào bị skip thì
+unittest ghi rõ lý do, không tính là đã chạy.
+
 `test_dashboard.py` chạy thử app không cần trình duyệt: mô hình → 3 kịch bản → trang kết quả,
 nhập giá tay, tự chỉnh giả định kịch bản cơ sở, so sánh khu vực, đổi cách trả trước, mua thẳng
-khi tiết kiệm đủ (không cần vay), và khi mô hình lỗi thì app báo lỗi rồi chuyển sang ô nhập giá tay.
+khi tiết kiệm đủ (không cần vay), cảnh báo thâm hụt và các ô nhập mới (chi tiêu tăng, lãi tiết
+kiệm, lệ phí), tab dữ liệu và tab mô hình, và khi mô hình lỗi thì app báo lỗi rồi chuyển sang ô
+nhập giá tay.
 
 ### File chính
 
@@ -182,6 +213,7 @@ src/simulation/financial_simulator.py  # Tiết kiệm đến khi đủ tiền m
 src/simulation/mortgage.py             # Trả trước, vay ngân hàng, DTI, lãi ưu đãi rồi thả nổi
 src/simulation/scenarios.py            # 3 kịch bản, đọc config/simulation_scenarios.csv
 src/simulation/dashboard.py            # Định dạng số, bảng và biểu đồ cho app
+src/simulation/project_tabs.py         # Đọc hình EDA và kết quả ML cho 2 tab dữ liệu/mô hình
 src/simulation/README.md               # Công thức, giả định và nguồn số liệu
 app.py, .streamlit/config.toml         # App Streamlit và giao diện
 requirements-app.txt                   # streamlit, altair
@@ -199,6 +231,8 @@ requirements-app.txt                   # streamlit, altair
   (người dùng chỉnh được trong app cho kịch bản cơ sở); lãi ưu đãi và lệ phí trước bạ là số
   quan sát. Mỗi số ghi rõ loại và nguồn trong `config/simulation_scenarios.csv`. Chưa có
   `financial_assumptions.csv` của M2.
-- Thu nhập và chi tiêu giữ nguyên giữa 3 kịch bản; chi tiêu chưa tính lạm phát. Chỉ tính lệ phí
-  trước bạ 0,5%; chưa tính thuế, bảo hiểm, phí khác, hạn mức và định giá của ngân hàng.
+- Thu nhập, chi tiêu và mức tăng chi tiêu (mặc định 0) là số người dùng nhập, giống nhau ở 3 kịch
+  bản. Chỉ tính lệ phí trước bạ 0,5% trên giá nhà ở tháng mua; chưa tính thuế, bảo hiểm, phí
+  khác, hạn mức và định giá của ngân hàng. Chưa mô phỏng dòng tiền sau khi mua; khi tiền tiết
+  kiệm âm, app cảnh báo và chưa tính lãi vay tiêu dùng.
 - Trên Windows cần `$env:PYTHONUTF8=1` trước khi chạy, vì mô hình đọc file JSON theo bảng mã mặc định.
