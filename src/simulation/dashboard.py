@@ -194,7 +194,7 @@ def savings_frame(item: dict) -> pd.DataFrame:
     """Long table for the savings chart of one scenario.
 
     Lines: savings, money needed for the minimum down payment (+ fee + reserve)
-    and money needed to buy in cash (+ fee), per month, in billions of VND.
+    and money needed to buy in cash (+ fee + reserve), per month, in billions of VND.
     """
     args = item["arguments"]
     ratio = Decimal(str(args["down_payment_ratio"]))
@@ -536,7 +536,7 @@ def loan_gap_text(item: dict, max_months: int) -> str:
     if status == "cash_first":
         return (
             f"{CASH_FIRST_TEXT}: {format_months(milestones['cash']['month']).lower()} đã đủ "
-            "tiền mua thẳng (giá + phí), nên không cần vay."
+            "tiền mua thẳng (giá + phí + quỹ dự phòng), nên không cần vay."
         )
     if milestones["down_payment"]["month"] is None:
         return f"Không đạt trong {years} năm: chưa đủ tiền trả trước tối thiểu."

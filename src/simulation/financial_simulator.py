@@ -16,6 +16,7 @@ def simulate_cash_purchase(
     annual_house_price_growth: float = 0.0,
     annual_expense_growth: float = 0.0,
     transaction_fee_rate: float = 0.0,
+    reserve: int = 0,
 ) -> dict:
     """Return the first affordable month and the monthly savings history.
 
@@ -30,6 +31,8 @@ def simulate_cash_purchase(
     the price at that month (transaction_fee_rate x P(t)); not both. Each
     history row records the fee for its month. Negative savings (a deficit) are
     kept as they are; no consumer-loan interest is charged on them.
+    The cash target includes reserve, which must remain after paying price and
+    fee. It stays in savings and earns interest until the purchase.
     """
     amounts = {
         "house_price": house_price,
@@ -37,6 +40,7 @@ def simulate_cash_purchase(
         "monthly_expense": monthly_expense,
         "initial_savings": initial_savings,
         "transaction_fee": transaction_fee,
+        "reserve": reserve,
     }
     for name, value in amounts.items():
         if isinstance(value, bool) or not isinstance(value, int):
@@ -109,7 +113,7 @@ def simulate_cash_purchase(
             )
         else:
             fee = transaction_fee
-        target_price = current_house_price + fee
+        target_price = current_house_price + fee + reserve
         history.append(
             {
                 "month": month,
@@ -140,6 +144,7 @@ def calculate_months_to_buy(
     annual_house_price_growth: float = 0.0,
     annual_expense_growth: float = 0.0,
     transaction_fee_rate: float = 0.0,
+    reserve: int = 0,
 ) -> int | None:
     """Return the first affordable month, or None within the given horizon."""
     result = simulate_cash_purchase(
@@ -154,5 +159,6 @@ def calculate_months_to_buy(
         annual_house_price_growth,
         annual_expense_growth,
         transaction_fee_rate,
+        reserve=reserve,
     )
     return result["months_to_buy"]

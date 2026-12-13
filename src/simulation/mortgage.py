@@ -150,7 +150,7 @@ def simulate_home_purchase(
     At month t with price P, savings S and fee F (fixed, or transaction_fee_rate
     x P), the money available for the down payment is A = max(0, S - F - reserve).
 
-    - cash: savings >= house price + fee (same as simulate_cash_purchase).
+    - cash: savings >= house price + fee + reserve (same as simulate_cash_purchase).
     - down_payment: A >= down_payment_ratio x P (the minimum down payment).
     - affordable_loan: down payment reached AND the loan passes the repayment
       test: the highest monthly repayment over the whole loan (including after a
@@ -194,6 +194,7 @@ def simulate_home_purchase(
         annual_house_price_growth,
         annual_expense_growth,
         transaction_fee_rate,
+        reserve=reserve,
     )
     history = cash["history"]
     cash_month = cash["months_to_buy"]
