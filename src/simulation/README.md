@@ -193,7 +193,8 @@ $env:PYTHONUTF8=1
   Kịch bản thận trọng và lạc quan giữ nguyên để so sánh; (4) tùy chọn: cách trả trước (dùng
   hết tiền có, mặc định; hoặc đúng tỷ lệ tối thiểu), quỹ dự phòng, cách trả nợ, lãi sau
   ưu đãi cao hơn dự kiến (kiểm tra sức chịu đựng, cả 3 kịch bản), tiền tối thiểu còn lại mỗi
-  tháng, số năm mô phỏng (mặc định 30).
+  tháng, số năm mô phỏng (mặc định 30). Mục (2)–(4) nằm trong một form: sửa nhiều ô rồi bấm
+  "Tính toán" một lần mới tính lại; mục (1) cập nhật ngay để danh sách phường theo đúng quận.
 - **Đầu trang:** thanh đỏ HUST · SOICT · IT4142E và tên đề tài, rồi 3 tab: lập kế hoạch mua
   nhà; khám phá dữ liệu (hình và số liệu EDA của M4, hiển thị nguyên bản); mô hình & đánh giá
   (đọc `models/v2/model_metadata.json` và các file trong `results/` của M5, không tính lại).
@@ -214,7 +215,8 @@ $env:PYTHONUTF8=1
   nhập tối thiểu (DTI) để vay ngay khi chỉ trả trước mức tối thiểu (khoản trả cao nhất ÷
   ngưỡng DTI). Trên biểu đồ, chấm đặc là đã đạt, vòng rỗng ở mốc cuối là chưa đạt trong thời
   gian mô phỏng; không có chấm "đạt điều kiện trả nợ" nghĩa là mua thẳng trước. Quận mô hình
-  báo ít dữ liệu bị bỏ qua.
+  báo ít dữ liệu bị bỏ qua. Phần này chỉ tính khi bấm "Tính so sánh khu vực" (mất vài giây);
+  khi thông số đổi, kết quả cũ bị ẩn và app nhắc bấm tính lại.
 - Nếu mô hình không tải được hoặc không dự đoán được (khu vực lạ, diện tích ngoài khoảng),
   app báo lỗi và chuyển sang ô nhập giá tay.
 - Ý tưởng giao diện tham khảo từ các trang tính khả năng mua nhà (NerdWallet, Rocket

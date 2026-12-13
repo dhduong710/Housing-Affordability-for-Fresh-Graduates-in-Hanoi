@@ -402,6 +402,11 @@ class DistrictTests(unittest.TestCase):
         self.assertEqual(loan.loc["Ba Đình", "Năm"], 30)
 
 
+def calculate(app):
+    """Press "Tính toán": the financial inputs live in a form and apply on submit."""
+    return app.button(key="calc").click().run()
+
+
 @unittest.skipUnless(importlib.util.find_spec("streamlit"), "streamlit is not installed")
 class AppSmokeTests(unittest.TestCase):
     """Run app.py headless: model price -> three scenarios -> page, then a manual price."""
@@ -416,14 +421,22 @@ class AppSmokeTests(unittest.TestCase):
         self.assertEqual(metrics["Cơ sở"], "4,22 tỷ")
 
         app.radio(key="price_mode").set_value("Tự nhập").run()
-        app.number_input(key="income").set_value(50.0).run()
-        app.number_input(key="expense").set_value(15.0).run()
-        self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
         label = "Đạt điều kiện trả nợ mô phỏng"
+        before = [m.value for m in app.metric if m.label == label]
+        app.number_input(key="income").set_value(50.0)
+        app.number_input(key="expense").set_value(15.0).run()
+        # Typed values are not applied before "Tính toán".
+        self.assertEqual([m.value for m in app.metric if m.label == label], before)
+        # (AppTest drops unsubmitted form values on a plain run, so type them again.)
+        app.number_input(key="income").set_value(50.0)
+        app.number_input(key="expense").set_value(15.0)
+        calculate(app)
+        self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
         loan_values = [m.value for m in app.metric if m.label == label]
         self.assertEqual(loan_values, ["5 năm", "1 năm 9 tháng", "1 năm"])
         # The old rule (down payment fixed at the minimum ratio) is still available.
-        app.radio(key="down_mode").set_value("Đúng tỷ lệ tối thiểu").run()
+        app.radio(key="down_mode").set_value("Đúng tỷ lệ tối thiểu")
+        calculate(app)
         loan_values = [m.value for m in app.metric if m.label == label]
         self.assertEqual(loan_values, ["Mua thẳng trước", "1 năm 9 tháng", "1 năm"])
 
@@ -433,16 +446,29 @@ class AppSmokeTests(unittest.TestCase):
         app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
         labels = [e.label for e in app.expander]
         self.assertIn("So sánh khu vực", labels)
-        districts = [d.value for d in app.dataframe if "Quận/huyện" in d.value.columns]
+
+        def district_tables():
+            return [d.value for d in app.dataframe if "Quận/huyện" in d.value.columns]
+
+        # Not computed on page load, only when asked.
+        self.assertEqual(district_tables(), [])
+        app.button(key="compare_districts").click().run()
+        districts = district_tables()
         self.assertEqual(len(districts), 1)
         self.assertEqual(len(districts[0]), 16)
         self.assertIn("Hà Đông (đang chọn)", districts[0]["Quận/huyện"].tolist())
 
         # One factor changed, as in reports/simulation_app.md section 4.5 (2% house prices).
-        app.number_input(key="house_growth").set_value(2.0).run()
+        app.number_input(key="house_growth").set_value(2.0)
+        calculate(app)
         self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
         captions = [c.value for c in app.caption if c.value.startswith("Đủ trả trước")]
         self.assertEqual(captions[1], "Đủ trả trước: 4 năm 7 tháng  \nMua thẳng: 11 năm 4 tháng")
+        # The old district results are hidden until recomputed with the new inputs.
+        self.assertEqual(district_tables(), [])
+        self.assertTrue(any("Bấm “Tính so sánh khu vực” để tính lại" in i.value for i in app.info))
+        app.button(key="compare_districts").click().run()
+        self.assertEqual(len(district_tables()), 1)
         app.button(key="reset_base").click().run()
         self.assertEqual(app.number_input(key="house_growth").value, 5.0)
 
@@ -453,8 +479,9 @@ class AppSmokeTests(unittest.TestCase):
 
         app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
         app.radio(key="price_mode").set_value("Tự nhập").run()
-        app.number_input(key="savings").set_value(3015.0).run()
-        app.number_input(key="down_payment").set_value(100.0).run()
+        app.number_input(key="savings").set_value(3015.0)
+        app.number_input(key="down_payment").set_value(100.0)
+        calculate(app)
         self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
         headline = [h.value for h in app.get("html") if "answer" in h.value][0]
         self.assertIn("Ngay bây giờ", headline)
@@ -469,15 +496,17 @@ class AppSmokeTests(unittest.TestCase):
         from streamlit.testing.v1 import AppTest
 
         app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
-        app.number_input(key="expense").set_value(40.0).run()
+        app.number_input(key="expense").set_value(40.0)
+        calculate(app)
         self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
         warnings = [w.value for w in app.warning]
         self.assertTrue(any("Thu nhập không lớn hơn chi tiêu" in w for w in warnings), warnings)
         self.assertTrue(any("bị âm từ tháng" in w for w in warnings), warnings)
-        app.number_input(key="expense").set_value(10.0).run()
-        app.number_input(key="expense_growth").set_value(3.0).run()
-        app.number_input(key="savings_rate").set_value(5.0).run()
-        app.number_input(key="fee_rate").set_value(1.0).run()
+        app.number_input(key="expense").set_value(10.0)
+        app.number_input(key="expense_growth").set_value(3.0)
+        app.number_input(key="savings_rate").set_value(5.0)
+        app.number_input(key="fee_rate").set_value(1.0)
+        calculate(app)
         self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
         self.assertEqual(len(app.warning), 0, [w.value for w in app.warning])
         # The conservative scenario has no loan: the reason is shown instead of KPIs.

@@ -364,108 +364,115 @@ with st.sidebar:
         )
         manual_price = to_vnd(price_ty, "ty")
 
-    st.subheader("Tài chính")
-    income = to_vnd(
-        st.number_input("Thu nhập mỗi tháng (triệu)", min_value=0.0, value=25.0, step=0.5,
-                        format="%.1f", key="income",
-                        help="Lương thực nhận, không phải lương đăng tuyển."),
-        "trieu",
-    )
-    expense = to_vnd(
-        st.number_input("Chi tiêu mỗi tháng (triệu)", min_value=0.0, value=10.0, step=0.5,
-                        format="%.1f", key="expense"),
-        "trieu",
-    )
-    expense_growth = st.number_input(
-        "Chi tiêu tăng mỗi năm (%)", min_value=0.0, max_value=20.0, value=0.0, step=0.5,
-        format="%.1f", key="expense_growth",
-        help="Ví dụ lạm phát. Mặc định 0: chi tiêu giữ nguyên. Tăng sau mỗi 12 tháng, "
-        "như lương; áp dụng cho cả 3 kịch bản.",
-    )
-    savings = to_vnd(
-        st.number_input("Tiền tiết kiệm hiện có (triệu)", min_value=0.0, value=200.0,
-                        step=10.0, format="%.0f", key="savings"),
-        "trieu",
-    )
-
-    defaults = get_scenarios()["base"]["parameters"]
-    with st.expander("Giả định kịch bản cơ sở"):
-        salary_growth = st.number_input(
-            "Lương tăng mỗi năm (%)", 0.0, 30.0, percent(defaults["annual_salary_growth"]),
-            0.5, format="%.1f", key="salary_growth",
-            help="Mặc định 7%: giữa mức tăng 5–10% dự kiến năm 2027 (Robert Walters).",
-        )
-        house_growth = st.number_input(
-            "Giá nhà tăng mỗi năm (%)", 0.0, 30.0,
-            percent(defaults["annual_house_price_growth"]), 0.5, format="%.1f",
-            key="house_growth", help="Mặc định 5% là giả định của nhóm.",
-        )
-        down_payment = st.number_input(
-            "Trả trước tối thiểu (%)", 10.0, 100.0, percent(defaults["down_payment_ratio"]),
-            5.0, format="%.0f", key="down_payment",
-            help="Phần giá nhà ít nhất phải tự trả; ngân hàng cho vay tối đa phần còn lại.",
-        )
-        term_years = st.number_input(
-            "Kỳ hạn vay (năm)", 1, 35, defaults["loan_term_months"] // 12, 1,
-            key="term_years",
-        )
-        promo_rate = st.number_input(
-            "Lãi vay ưu đãi (%/năm)", 0.0, 30.0, percent(defaults["promo_rate"]), 0.25,
-            format="%.2f", key="promo_rate",
-        )
-        promo_months = st.number_input(
-            "Số tháng ưu đãi", 0, 60, defaults["promo_months"], 6, key="promo_months",
-        )
-        post_rate = st.number_input(
-            "Lãi vay sau ưu đãi (%/năm)", 0.0, 30.0, percent(defaults["post_promo_rate"]),
-            0.25, format="%.2f", key="post_rate",
-        )
-        dti = st.number_input(
-            "Ngưỡng trả nợ / thu nhập (%)", 10.0, 100.0, percent(defaults["max_dti"]), 1.0,
-            format="%.0f", key="dti",
-            help="Khoản trả cao nhất mỗi tháng không được vượt mức này của thu nhập (DTI).",
-        )
-        savings_rate = st.number_input(
-            "Lãi tiết kiệm (%/năm)", 0.0, 20.0, percent(defaults["annual_savings_rate"]), 0.1,
-            format="%.1f", key="savings_rate",
-            help="Lãi trên số dư tiết kiệm dương, tính mỗi tháng.",
-        )
-        fee_rate = st.number_input(
-            "Lệ phí khi mua (% giá nhà)", 0.0, 10.0, percent(defaults["transaction_fee_ratio"]),
-            0.1, format="%.1f", key="fee_rate",
-            help="Tính trên giá nhà ở tháng mua. Mặc định 0,5% là lệ phí trước bạ.",
-        )
-        st.button("Về mặc định", on_click=reset_base_inputs, type="tertiary", key="reset_base")
-
-    with st.expander("Tùy chọn khoản vay"):
-        down_label = st.radio(
-            "Cách trả trước", list(DOWN_MODES), key="down_mode",
-            help="Dùng hết tiền có: mọi khoản tiết kiệm (trừ phí và quỹ dự phòng) đều trả "
-            "trước, nên khoản vay nhỏ nhất. Đúng tỷ lệ tối thiểu: luôn trả đúng tỷ lệ, "
-            "phần còn lại vay.",
-        )
-        reserve = to_vnd(
-            st.number_input("Quỹ dự phòng giữ lại (triệu)", min_value=0.0, value=0.0,
-                            step=10.0, format="%.0f", key="reserve",
-                            help="Tiền giữ lại sau khi mua, không dùng để trả trước."),
+    # Team request: edit several values, then compute once ("Tính toán"). The
+    # apartment inputs above stay outside the form so the ward list follows the district.
+    finance = st.form("finance", border=False)
+    with finance:
+        st.subheader("Tài chính")
+        income = to_vnd(
+            st.number_input("Thu nhập mỗi tháng (triệu)", min_value=0.0, value=25.0, step=0.5,
+                            format="%.1f", key="income",
+                            help="Lương thực nhận, không phải lương đăng tuyển."),
             "trieu",
         )
-        method_label = st.radio(
-            "Cách trả nợ", ["Trả góp đều", "Dư nợ giảm dần"], key="method",
-            help="Dư nợ giảm dần: gốc trả đều, lãi tính trên dư nợ còn lại, "
-            "nên tháng đầu trả nhiều nhất.",
-        )
-        rate_shift = st.slider(
-            "Lãi sau ưu đãi tăng thêm (điểm %)", 0.0, 3.0, 0.0, 0.5, key="rate_shift",
-            help="Kiểm tra sức chịu đựng: cộng thêm vào lãi sau ưu đãi của cả 3 kịch bản.",
-        )
-        buffer = to_vnd(
-            st.number_input("Tiền dư tối thiểu mỗi tháng (triệu)", min_value=0.0, value=0.0,
-                            step=1.0, format="%.1f", key="buffer",
-                            help="Số tiền phải còn lại mỗi tháng sau chi tiêu và trả nợ."),
+        expense = to_vnd(
+            st.number_input("Chi tiêu mỗi tháng (triệu)", min_value=0.0, value=10.0, step=0.5,
+                            format="%.1f", key="expense"),
             "trieu",
         )
-        years = st.slider("Số năm mô phỏng", 5, 50, 30, key="years")
+        expense_growth = st.number_input(
+            "Chi tiêu tăng mỗi năm (%)", min_value=0.0, max_value=20.0, value=0.0, step=0.5,
+            format="%.1f", key="expense_growth",
+            help="Ví dụ lạm phát. Mặc định 0: chi tiêu giữ nguyên. Tăng sau mỗi 12 tháng, "
+            "như lương; áp dụng cho cả 3 kịch bản.",
+        )
+        savings = to_vnd(
+            st.number_input("Tiền tiết kiệm hiện có (triệu)", min_value=0.0, value=200.0,
+                            step=10.0, format="%.0f", key="savings"),
+            "trieu",
+        )
+
+        defaults = get_scenarios()["base"]["parameters"]
+        with st.expander("Giả định kịch bản cơ sở"):
+            salary_growth = st.number_input(
+                "Lương tăng mỗi năm (%)", 0.0, 30.0, percent(defaults["annual_salary_growth"]),
+                0.5, format="%.1f", key="salary_growth",
+                help="Mặc định 7%: giữa mức tăng 5–10% dự kiến năm 2027 (Robert Walters).",
+            )
+            house_growth = st.number_input(
+                "Giá nhà tăng mỗi năm (%)", 0.0, 30.0,
+                percent(defaults["annual_house_price_growth"]), 0.5, format="%.1f",
+                key="house_growth", help="Mặc định 5% là giả định của nhóm.",
+            )
+            down_payment = st.number_input(
+                "Trả trước tối thiểu (%)", 10.0, 100.0, percent(defaults["down_payment_ratio"]),
+                5.0, format="%.0f", key="down_payment",
+                help="Phần giá nhà ít nhất phải tự trả; ngân hàng cho vay tối đa phần còn lại.",
+            )
+            term_years = st.number_input(
+                "Kỳ hạn vay (năm)", 1, 35, defaults["loan_term_months"] // 12, 1,
+                key="term_years",
+            )
+            promo_rate = st.number_input(
+                "Lãi vay ưu đãi (%/năm)", 0.0, 30.0, percent(defaults["promo_rate"]), 0.25,
+                format="%.2f", key="promo_rate",
+            )
+            promo_months = st.number_input(
+                "Số tháng ưu đãi", 0, 60, defaults["promo_months"], 6, key="promo_months",
+            )
+            post_rate = st.number_input(
+                "Lãi vay sau ưu đãi (%/năm)", 0.0, 30.0, percent(defaults["post_promo_rate"]),
+                0.25, format="%.2f", key="post_rate",
+            )
+            dti = st.number_input(
+                "Ngưỡng trả nợ / thu nhập (%)", 10.0, 100.0, percent(defaults["max_dti"]), 1.0,
+                format="%.0f", key="dti",
+                help="Khoản trả cao nhất mỗi tháng không được vượt mức này của thu nhập (DTI).",
+            )
+            savings_rate = st.number_input(
+                "Lãi tiết kiệm (%/năm)", 0.0, 20.0, percent(defaults["annual_savings_rate"]), 0.1,
+                format="%.1f", key="savings_rate",
+                help="Lãi trên số dư tiết kiệm dương, tính mỗi tháng.",
+            )
+            fee_rate = st.number_input(
+                "Lệ phí khi mua (% giá nhà)", 0.0, 10.0, percent(defaults["transaction_fee_ratio"]),
+                0.1, format="%.1f", key="fee_rate",
+                help="Tính trên giá nhà ở tháng mua. Mặc định 0,5% là lệ phí trước bạ.",
+            )
+            st.form_submit_button(
+                "Về mặc định", on_click=reset_base_inputs, type="tertiary", key="reset_base"
+            )
+
+        with st.expander("Tùy chọn khoản vay"):
+            down_label = st.radio(
+                "Cách trả trước", list(DOWN_MODES), key="down_mode",
+                help="Dùng hết tiền có: mọi khoản tiết kiệm (trừ phí và quỹ dự phòng) đều trả "
+                "trước, nên khoản vay nhỏ nhất. Đúng tỷ lệ tối thiểu: luôn trả đúng tỷ lệ, "
+                "phần còn lại vay.",
+            )
+            reserve = to_vnd(
+                st.number_input("Quỹ dự phòng giữ lại (triệu)", min_value=0.0, value=0.0,
+                                step=10.0, format="%.0f", key="reserve",
+                                help="Tiền giữ lại sau khi mua, không dùng để trả trước."),
+                "trieu",
+            )
+            method_label = st.radio(
+                "Cách trả nợ", ["Trả góp đều", "Dư nợ giảm dần"], key="method",
+                help="Dư nợ giảm dần: gốc trả đều, lãi tính trên dư nợ còn lại, "
+                "nên tháng đầu trả nhiều nhất.",
+            )
+            rate_shift = st.slider(
+                "Lãi sau ưu đãi tăng thêm (điểm %)", 0.0, 3.0, 0.0, 0.5, key="rate_shift",
+                help="Kiểm tra sức chịu đựng: cộng thêm vào lãi sau ưu đãi của cả 3 kịch bản.",
+            )
+            buffer = to_vnd(
+                st.number_input("Tiền dư tối thiểu mỗi tháng (triệu)", min_value=0.0, value=0.0,
+                                step=1.0, format="%.1f", key="buffer",
+                                help="Số tiền phải còn lại mỗi tháng sau chi tiêu và trả nợ."),
+                "trieu",
+            )
+            years = st.slider("Số năm mô phỏng", 5, 50, 30, key="years")
+        st.form_submit_button("Tính toán", type="primary", key="calc", width="stretch")
 
 method = "annuity" if method_label == "Trả góp đều" else "declining"
 down_mode = DOWN_MODES[down_label]
@@ -568,67 +575,79 @@ with plan_tab:
     # ---------------------------------------------------------------- Districts (model price only)
     if manual_price is None:
         with st.expander("So sánh khu vực"):
+            # Team request: 16 model predictions and simulations take a few seconds, so
+            # they run only on request (not on every page load), and results computed
+            # with other inputs are never shown.
             rooms = tuple(sorted(room_choices.items()))
-            rows, skipped = compare_districts(
+            district_args = (
                 area, rooms, district, ward, income, expense, savings, base_values,
                 rate_shift, method, buffer, max_months, down_mode, reserve, expense_growth_rate,
             )
-            room_text = ", ".join(
-                f"{label} {room_choices[name] if room_choices[name] is not None else 'không rõ'}"
-                for name, label in (("bedrooms", "phòng ngủ"), ("bathrooms", "phòng tắm"))
-            )
-            st.caption(
-                f"Cùng căn {area:g} m² ({room_text}), kịch bản cơ sở. Mỗi quận dùng phường có "
-                "nhiều tin nhất trong dữ liệu mô hình; quận đang chọn dùng phường bạn chọn. "
-                "Thu nhập tối thiểu (DTI): thu nhập để khoản vay hôm nay (chỉ trả trước mức "
-                "tối thiểu) qua ngưỡng DTI; chưa xét tiền dư và hồ sơ vay."
-            )
-            points = district_chart_frame(rows, max_months)
-            order = list(dict.fromkeys(points.sort_values("Thứ tự")["Quận/huyện"]))
-            chosen = f"datum.value == {json.dumps(district, ensure_ascii=False)}"
-            y = alt.Y(
-                "Quận/huyện:N", sort=order, title=None,
-                axis=alt.Axis(
-                    labelOverlap=False,  # show every district name
-                    labelFontWeight=alt.condition(chosen, alt.value("bold"), alt.value("normal")),
-                    labelColor=alt.condition(chosen, alt.value("#09090b"), alt.value("#71717a")),
-                ),
-            )
-            span = (
-                alt.Chart(points)
-                .transform_pivot("Mốc", value="Năm", groupby=["Quận/huyện"])
-                .mark_rule(color="#d4d4d8", strokeWidth=3)
-                .encode(y=y, x=alt.X("Đủ trả trước:Q", title="Năm"), x2="Mua thẳng:Q")
-            )
-            milestone_color = alt.Color(
-                "Mốc:N", title=None,
-                scale=alt.Scale(domain=list(MILESTONE_COLORS), range=list(MILESTONE_COLORS.values())),
-                legend=alt.Legend(orient="bottom", labelLimit=0, columns=3),
-            )
-            tooltip = ["Quận/huyện", "Mốc", "Trạng thái", "Thời gian"]
-            # Filled: reached. Empty ring at the horizon: not reached within the horizon.
-            dots = (
-                alt.Chart(points[points["Đạt"]])
-                .mark_circle(size=90, opacity=1)
-                .encode(y=y, x=alt.X("Năm:Q", title="Năm"), color=milestone_color, tooltip=tooltip)
-            )
-            rings = (
-                alt.Chart(points[~points["Đạt"]])
-                .mark_point(size=90, filled=False, strokeWidth=2, opacity=1)
-                .encode(y=y, x=alt.X("Năm:Q", title="Năm"), color=milestone_color, tooltip=tooltip)
-            )
-            layers = span + dots if points["Đạt"].any() else span
-            if not points["Đạt"].all():
-                layers = layers + rings
-            st.altair_chart(layers.properties(height=28 * len(order)), width="stretch")
-            st.caption(
-                f"Chấm đặc: đạt. Vòng rỗng ở mốc {years} năm: chưa đạt trong thời gian mô phỏng. "
-                "Không có chấm cam: đủ tiền mua thẳng trước khi khoản vay đạt điều kiện."
-            )
-            table = district_frame(rows, max_months)
-            st.dataframe(table, hide_index=True, width="stretch", height=35 * (len(table) + 1) + 3)
-            if skipped:
-                st.caption("Bỏ qua vì mô hình có ít dữ liệu: " + ", ".join(skipped) + ".")
+            if st.button("Tính so sánh khu vực", key="compare_districts"):
+                st.session_state["district_args"] = district_args
+            saved_args = st.session_state.get("district_args")
+            if saved_args is None:
+                st.caption("Bấm nút để tính cùng căn hộ ở các quận khác (mất vài giây).")
+            elif saved_args != district_args:
+                st.info("Thông số đã thay đổi. Bấm “Tính so sánh khu vực” để tính lại.")
+            if saved_args == district_args:
+                rows, skipped = compare_districts(*district_args)
+                room_text = ", ".join(
+                    f"{label} {room_choices[name] if room_choices[name] is not None else 'không rõ'}"
+                    for name, label in (("bedrooms", "phòng ngủ"), ("bathrooms", "phòng tắm"))
+                )
+                st.caption(
+                    f"Cùng căn {area:g} m² ({room_text}), kịch bản cơ sở. Mỗi quận dùng phường có "
+                    "nhiều tin nhất trong dữ liệu mô hình; quận đang chọn dùng phường bạn chọn. "
+                    "Thu nhập tối thiểu (DTI): thu nhập để khoản vay hôm nay (chỉ trả trước mức "
+                    "tối thiểu) qua ngưỡng DTI; chưa xét tiền dư và hồ sơ vay."
+                )
+                points = district_chart_frame(rows, max_months)
+                order = list(dict.fromkeys(points.sort_values("Thứ tự")["Quận/huyện"]))
+                chosen = f"datum.value == {json.dumps(district, ensure_ascii=False)}"
+                y = alt.Y(
+                    "Quận/huyện:N", sort=order, title=None,
+                    axis=alt.Axis(
+                        labelOverlap=False,  # show every district name
+                        labelFontWeight=alt.condition(chosen, alt.value("bold"), alt.value("normal")),
+                        labelColor=alt.condition(chosen, alt.value("#09090b"), alt.value("#71717a")),
+                    ),
+                )
+                span = (
+                    alt.Chart(points)
+                    .transform_pivot("Mốc", value="Năm", groupby=["Quận/huyện"])
+                    .mark_rule(color="#d4d4d8", strokeWidth=3)
+                    .encode(y=y, x=alt.X("Đủ trả trước:Q", title="Năm"), x2="Mua thẳng:Q")
+                )
+                milestone_color = alt.Color(
+                    "Mốc:N", title=None,
+                    scale=alt.Scale(domain=list(MILESTONE_COLORS), range=list(MILESTONE_COLORS.values())),
+                    legend=alt.Legend(orient="bottom", labelLimit=0, columns=3),
+                )
+                tooltip = ["Quận/huyện", "Mốc", "Trạng thái", "Thời gian"]
+                # Filled: reached. Empty ring at the horizon: not reached within the horizon.
+                dots = (
+                    alt.Chart(points[points["Đạt"]])
+                    .mark_circle(size=90, opacity=1)
+                    .encode(y=y, x=alt.X("Năm:Q", title="Năm"), color=milestone_color, tooltip=tooltip)
+                )
+                rings = (
+                    alt.Chart(points[~points["Đạt"]])
+                    .mark_point(size=90, filled=False, strokeWidth=2, opacity=1)
+                    .encode(y=y, x=alt.X("Năm:Q", title="Năm"), color=milestone_color, tooltip=tooltip)
+                )
+                layers = span + dots if points["Đạt"].any() else span
+                if not points["Đạt"].all():
+                    layers = layers + rings
+                st.altair_chart(layers.properties(height=28 * len(order)), width="stretch")
+                st.caption(
+                    f"Chấm đặc: đạt. Vòng rỗng ở mốc {years} năm: chưa đạt trong thời gian mô phỏng. "
+                    "Không có chấm cam: đủ tiền mua thẳng trước khi khoản vay đạt điều kiện."
+                )
+                table = district_frame(rows, max_months)
+                st.dataframe(table, hide_index=True, width="stretch", height=35 * (len(table) + 1) + 3)
+                if skipped:
+                    st.caption("Bỏ qua vì mô hình có ít dữ liệu: " + ", ".join(skipped) + ".")
 
     # ---------------------------------------------------------------- Charts per scenario
     st.subheader("Biểu đồ")
