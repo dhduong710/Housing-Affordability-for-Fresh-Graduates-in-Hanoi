@@ -61,7 +61,7 @@ from src.simulation.scenarios import (
     scenario_prices,
 )
 
-st.set_page_config(page_title="Khi nào mua được nhà?", page_icon="🏠", layout="wide")
+st.set_page_config(page_title="Khi nào mua được nhà?", page_icon=":material/apartment:", layout="wide")
 
 st.html(
     """<style>
