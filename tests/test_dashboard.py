@@ -12,13 +12,13 @@ from src.simulation.dashboard import (
     SCENARIO_COLORS,
     assumptions_frame,
     comparison_frame,
+    deficit_month,
     district_chart_frame,
     district_frame,
     duration_text,
     format_months,
     format_percent,
     format_vnd,
-    deficit_month,
     from_percent,
     headline_parts,
     highest_payment,
@@ -40,7 +40,7 @@ from src.simulation.scenarios import SCENARIO_IDS, load_scenarios, run_scenarios
 
 ROOT = Path(__file__).resolve().parents[1]
 SAME_PRICE = {sid: 3_000_000_000 for sid in SCENARIO_IDS}
-USER = dict(monthly_income=50_000_000, monthly_expense=15_000_000, initial_savings=200_000_000)
+USER = {"monthly_income": 50_000_000, "monthly_expense": 15_000_000, "initial_savings": 200_000_000}
 
 
 class ConversionTests(unittest.TestCase):
@@ -177,6 +177,14 @@ class TableTests(unittest.TestCase):
         # 30% of 3 billion + 15 million fee.
         self.assertAlmostEqual(first["Cần trả trước tối thiểu"], 0.915)
         self.assertAlmostEqual(first["Cần mua thẳng"], 3.015)
+
+    def test_savings_chart_includes_reserve_in_both_purchase_targets(self):
+        base = run_scenarios(SAME_PRICE, **USER, reserve=500_000_000, max_months=12)["base"]
+        frame = savings_frame(base)
+        first = frame[frame["Năm"] == 0].set_index("Đường")["Tỷ VND"]
+        self.assertAlmostEqual(first["Tiết kiệm"], 0.2)
+        self.assertAlmostEqual(first["Cần trả trước tối thiểu"], 1.415)
+        self.assertAlmostEqual(first["Cần mua thẳng"], 3.515)
 
     def test_yearly_schedule_frame(self):
         loan = self.results["base"]["result"]["loan"]
@@ -330,7 +338,7 @@ class LoanKpiTests(unittest.TestCase):
         self.assertEqual(loan_kpis(fixed), [])
         self.assertEqual(
             loan_gap_text(fixed, 600),
-            "Mua thẳng trước: tháng 163 (13 năm 7 tháng) đã đủ tiền mua thẳng (giá + phí), "
+            "Mua thẳng trước: tháng 163 (13 năm 7 tháng) đã đủ tiền mua thẳng (giá + phí + quỹ dự phòng), "
             "nên không cần vay.",
         )
         self.assertEqual(loan_gap_text(run_scenarios(SAME_PRICE, **USER)["base"], 600), "")
@@ -483,13 +491,33 @@ class AppSmokeTests(unittest.TestCase):
         app.number_input(key="down_payment").set_value(100.0)
         calculate(app)
         self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
-        headline = [h.value for h in app.get("html") if "answer" in h.value][0]
+        headline = next(h.value for h in app.get("html") if "answer" in h.value)
         self.assertIn("Ngay bây giờ", headline)
         self.assertIn("đủ tiền mua thẳng", headline)
         label = "Đạt điều kiện trả nợ mô phỏng"
         self.assertEqual(
             [m.value for m in app.metric if m.label == label][1], "Mua thẳng trước"
         )
+
+        # Keeping 500m delays cash; base assumptions are flat for a hand-worked result.
+        app.number_input(key="reserve").set_value(500.0)
+        for key in ("salary_growth", "house_growth", "savings_rate"):
+            app.number_input(key=key).set_value(0.0)
+        calculate(app)
+        self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
+        headline = next(h.value for h in app.get("html") if "answer" in h.value)
+        self.assertIn("2 năm 10 tháng", headline)
+        self.assertIn("đủ tiền mua thẳng", headline)
+        captions = [c.value for c in app.caption if c.value.startswith("Đủ trả trước")]
+        self.assertEqual(captions[1], "Đủ trả trước: 2 năm 10 tháng  \nMua thẳng: 2 năm 10 tháng")
+
+        # Exactly price + fee + reserve: cash is possible now, with no loan.
+        app.number_input(key="savings").set_value(3515.0)
+        calculate(app)
+        self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
+        headline = next(h.value for h in app.get("html") if "answer" in h.value)
+        self.assertIn("Ngay bây giờ", headline)
+        self.assertIn("đủ tiền mua thẳng", headline)
 
     def test_app_warns_about_deficit_and_shows_loan_kpis(self):
         # Team plan F09, U03, U05: expenses above income, then the new inputs.
@@ -526,7 +554,7 @@ class AppSmokeTests(unittest.TestCase):
         self.assertTrue(any("HUST" in h.value for h in app.get("html")))
         self.assertEqual(len(app.get("image")), 8)  # the 8 EDA figures
         tables = [frame.value for frame in app.dataframe]
-        comparison = [t for t in tables if "Holdout MAE (tỷ)" in t.columns][0]
+        comparison = next(t for t in tables if "Holdout MAE (tỷ)" in t.columns)
         self.assertEqual(comparison["Mô hình"].tolist(), ["RF v1", "LightGBM v2"])
         self.assertEqual(comparison["CV MAE (tỷ)"].tolist(), ["1,437", "1,254"])
         self.assertEqual(comparison["Holdout MAE (tỷ)"].tolist(), ["1,403", "1,265"])

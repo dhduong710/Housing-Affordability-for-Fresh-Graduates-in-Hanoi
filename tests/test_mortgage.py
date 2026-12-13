@@ -84,19 +84,19 @@ class SimulateHomePurchaseTests(unittest.TestCase):
     """Hand-worked examples with a fixed down payment (always ratio x price)."""
 
     def simulate(self, **overrides):
-        arguments = dict(
-            down_payment_mode="fixed",
-            house_price=3_000_000_000,
-            monthly_income=50_000_000,
-            monthly_expense=15_000_000,
-            initial_savings=200_000_000,
-            down_payment_ratio=0.3,
-            loan_term_months=240,
-            rate_schedule=PROMO_THEN_FLOAT,
-            annual_savings_rate=0.05,
-            annual_salary_growth=0.07,
-            annual_house_price_growth=0.05,
-        )
+        arguments = {
+            "down_payment_mode": "fixed",
+            "house_price": 3_000_000_000,
+            "monthly_income": 50_000_000,
+            "monthly_expense": 15_000_000,
+            "initial_savings": 200_000_000,
+            "down_payment_ratio": 0.3,
+            "loan_term_months": 240,
+            "rate_schedule": PROMO_THEN_FLOAT,
+            "annual_savings_rate": 0.05,
+            "annual_salary_growth": 0.07,
+            "annual_house_price_growth": 0.05,
+        }
         arguments.update(overrides)
         return simulate_home_purchase(**arguments)
 
@@ -122,14 +122,14 @@ class SimulateHomePurchaseTests(unittest.TestCase):
         self.assertIsNone(result["loan"])
 
     def test_affordable_during_promotion_but_not_after(self):
-        fixed_promo = dict(
-            monthly_income=40_000_000,
-            monthly_expense=10_000_000,
-            initial_savings=1_000_000_000,
-            annual_savings_rate=0.0,
-            annual_salary_growth=0.0,
-            annual_house_price_growth=0.0,
-        )
+        fixed_promo = {
+            "monthly_income": 40_000_000,
+            "monthly_expense": 10_000_000,
+            "initial_savings": 1_000_000_000,
+            "annual_savings_rate": 0.0,
+            "annual_salary_growth": 0.0,
+            "annual_house_price_growth": 0.0,
+        }
         # 6.5% for the whole loan: 15.66m / 40m = 39% DTI, affordable at month 0.
         cheap = self.simulate(rate_schedule=[(1, 0.065)], **fixed_promo)
         self.assertEqual(cheap["milestones"]["affordable_loan"]["month"], 0)
@@ -139,15 +139,15 @@ class SimulateHomePurchaseTests(unittest.TestCase):
         self.assertEqual(reset["milestones"]["affordable_loan"]["status"], "cash_first")
 
     def test_minimum_buffer_blocks_tight_budget(self):
-        common = dict(
-            monthly_income=40_000_000,
-            monthly_expense=10_000_000,
-            initial_savings=1_000_000_000,
-            rate_schedule=[(1, 0.065)],
-            annual_savings_rate=0.0,
-            annual_salary_growth=0.0,
-            annual_house_price_growth=0.0,
-        )
+        common = {
+            "monthly_income": 40_000_000,
+            "monthly_expense": 10_000_000,
+            "initial_savings": 1_000_000_000,
+            "rate_schedule": [(1, 0.065)],
+            "annual_savings_rate": 0.0,
+            "annual_salary_growth": 0.0,
+            "annual_house_price_growth": 0.0,
+        }
         # 40m - 10m - 15.66m = 14.34m left each month.
         self.assertEqual(self.simulate(min_monthly_buffer=14_000_000, **common)["loan"]["month"], 0)
         blocked = self.simulate(min_monthly_buffer=20_000_000, **common)
@@ -213,19 +213,19 @@ class MinimumDownPaymentTests(unittest.TestCase):
     Cases from the team leader's M6 action plan (F01, F02).
     """
 
-    FLAT_10 = [(None, 0.10)]
+    FLAT_10 = ((None, 0.10),)
 
     def simulate(self, **overrides):
-        arguments = dict(
-            house_price=3_000_000_000,
-            monthly_income=25_000_000,
-            monthly_expense=10_000_000,
-            initial_savings=2_700_000_000,
-            down_payment_ratio=0.3,
-            loan_term_months=300,
-            rate_schedule=self.FLAT_10,
-            max_dti=0.43,
-        )
+        arguments = {
+            "house_price": 3_000_000_000,
+            "monthly_income": 25_000_000,
+            "monthly_expense": 10_000_000,
+            "initial_savings": 2_700_000_000,
+            "down_payment_ratio": 0.3,
+            "loan_term_months": 300,
+            "rate_schedule": self.FLAT_10,
+            "max_dti": 0.43,
+        }
         arguments.update(overrides)
         return simulate_home_purchase(**arguments)
 
@@ -277,10 +277,60 @@ class MinimumDownPaymentTests(unittest.TestCase):
 
     def test_reserve_delays_the_down_payment(self):
         # 900m minimum: 1 bn saved is enough, but not when 200m must stay in reserve.
-        common = dict(initial_savings=1_000_000_000, monthly_income=100_000_000)
+        common = {"initial_savings": 1_000_000_000, "monthly_income": 100_000_000}
         self.assertEqual(self.simulate(**common)["milestones"]["down_payment"]["month"], 0)
         later = self.simulate(reserve=200_000_000, **common)["milestones"]["down_payment"]
         self.assertGreater(later["month"], 0)
+
+    def test_cash_reserve_delays_full_down_payment_until_month_34(self):
+        # 500m still needed / 15m saved each month -> first cash month is 34.
+        for mode in ("minimum", "fixed"):
+            for horizon, month in ((33, None), (34, 34)):
+                with self.subTest(mode=mode, horizon=horizon):
+                    result = self.simulate(
+                        initial_savings=3_015_000_000, transaction_fee=15_000_000,
+                        reserve=500_000_000, down_payment_ratio=1.0,
+                        down_payment_mode=mode, max_months=horizon,
+                    )
+                    milestones = result["milestones"]
+                    self.assertEqual(milestones["cash"]["month"], month)
+                    self.assertEqual(milestones["down_payment"]["month"], month)
+                    status = "cash_first" if month is not None else "not_reached"
+                    self.assertEqual(milestones["affordable_loan"]["status"], status)
+                    self.assertIsNone(result["loan"])
+                    self.assertEqual(len(result["history"]), horizon + 1)
+                    if month is not None:
+                        row = result["history"][-1]
+                        self.assertEqual(
+                            row["savings"] - row["house_price"] - row["transaction_fee"],
+                            510_000_000,
+                        )
+
+    def test_reserve_allows_a_real_loan_before_cash(self):
+        # Savings cover price + fee, but keeping 500m requires borrowing 500m.
+        result = self.simulate(
+            initial_savings=3_015_000_000, transaction_fee=15_000_000,
+            reserve=500_000_000, max_months=30,
+        )
+        self.assertEqual(result["milestones"]["cash"]["status"], "not_reached")
+        self.assertEqual(result["milestones"]["affordable_loan"], {"status": "reached", "month": 0})
+        self.assertEqual(result["loan"]["loan_amount"], 500_000_000)
+
+    def test_cash_at_month_zero_keeps_the_exact_reserve(self):
+        for mode in ("minimum", "fixed"):
+            with self.subTest(mode=mode):
+                result = self.simulate(
+                    initial_savings=3_515_000_000, transaction_fee_rate=0.005,
+                    reserve=500_000_000, down_payment_mode=mode,
+                )
+                self.assertEqual(result["milestones"]["cash"]["month"], 0)
+                self.assertEqual(result["milestones"]["affordable_loan"]["status"], "cash_first")
+                self.assertIsNone(result["loan"])
+                row = result["history"][0]
+                self.assertEqual(
+                    row["savings"] - row["house_price"] - row["transaction_fee"],
+                    500_000_000,
+                )
 
     def test_minimum_mode_never_later_than_fixed(self):
         for savings in (200_000_000, 900_000_000, 1_500_000_000, 2_700_000_000):
@@ -299,20 +349,20 @@ class GrowingCostsTests(unittest.TestCase):
     """Team plan F07/F08: expenses grow yearly, the fee follows the price."""
 
     def simulate(self, **overrides):
-        arguments = dict(
-            house_price=3_000_000_000,
-            monthly_income=40_000_000,
-            monthly_expense=10_000_000,
-            initial_savings=200_000_000,
-            down_payment_ratio=0.3,
-            loan_term_months=300,
-            rate_schedule=[(None, 0.10)],
-            max_dti=0.5,
-            annual_salary_growth=0.05,
-            annual_house_price_growth=0.05,
-            annual_expense_growth=0.04,
-            transaction_fee_rate=0.005,
-        )
+        arguments = {
+            "house_price": 3_000_000_000,
+            "monthly_income": 40_000_000,
+            "monthly_expense": 10_000_000,
+            "initial_savings": 200_000_000,
+            "down_payment_ratio": 0.3,
+            "loan_term_months": 300,
+            "rate_schedule": [(None, 0.10)],
+            "max_dti": 0.5,
+            "annual_salary_growth": 0.05,
+            "annual_house_price_growth": 0.05,
+            "annual_expense_growth": 0.04,
+            "transaction_fee_rate": 0.005,
+        }
         arguments.update(overrides)
         return simulate_home_purchase(**arguments)
 

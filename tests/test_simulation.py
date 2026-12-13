@@ -97,6 +97,52 @@ class SimulateCashPurchaseTests(unittest.TestCase):
         self.assertEqual(result["history"][0]["target_price"], 207)
         self.assertEqual(result["months_to_buy"], 11)
 
+    def test_reserve_delays_cash_purchase_until_month_34(self):
+        arguments = {
+            "house_price": 3_000_000_000, "monthly_income": 25_000_000,
+            "monthly_expense": 10_000_000, "initial_savings": 3_015_000_000,
+            "transaction_fee": 15_000_000, "reserve": 500_000_000,
+        }
+        result = simulate_cash_purchase(**arguments)
+        self.assertEqual(result["months_to_buy"], 34)
+        self.assertEqual(calculate_months_to_buy(**arguments), 34)
+        self.assertTrue(all(row["savings"] < row["target_price"] for row in result["history"][:-1]))
+        last = result["history"][-1]
+        self.assertEqual(last["target_price"], 3_515_000_000)
+        self.assertEqual(last["savings"] - last["house_price"] - last["transaction_fee"], 510_000_000)
+
+    def test_reserve_stays_in_the_interest_earning_balance(self):
+        result = simulate_cash_purchase(
+            3_000_000_000, 0, 0, 3_015_000_000, max_months=1,
+            transaction_fee=15_000_000, reserve=500_000_000, annual_savings_rate=0.12,
+        )
+        self.assertIsNone(result["months_to_buy"])
+        self.assertEqual(result["history"][1]["interest"], 30_150_000)
+        self.assertEqual(result["history"][1]["savings"], 3_045_150_000)
+
+    def test_reserve_is_added_after_the_purchase_month_fee(self):
+        result = simulate_cash_purchase(
+            4_000_000_000, 0, 0, 0, max_months=12, annual_house_price_growth=1.0,
+            transaction_fee_rate=0.005, reserve=500_000_000,
+        )
+        self.assertEqual(result["history"][0]["target_price"], 4_520_000_000)
+        self.assertEqual(result["history"][12]["transaction_fee"], 40_000_000)
+        self.assertEqual(result["history"][12]["target_price"], 8_540_000_000)
+
+    def test_zero_reserve_matches_the_default(self):
+        for simulate in (simulate_cash_purchase, calculate_months_to_buy):
+            with self.subTest(function=simulate.__name__):
+                self.assertEqual(
+                    simulate(200, 15, 5, 100, transaction_fee=7),
+                    simulate(200, 15, 5, 100, transaction_fee=7, reserve=0),
+                )
+
+    def test_invalid_reserve_raises_error(self):
+        for simulate in (simulate_cash_purchase, calculate_months_to_buy):
+            for value, error in ((-1, ValueError), (1.5, TypeError), (True, TypeError), ("500", TypeError)):
+                with self.subTest(function=simulate.__name__, reserve=value), self.assertRaises(error):
+                    simulate(200, 15, 5, 100, reserve=value)
+
     def test_salary_grows_after_twelve_months(self):
         result = simulate_cash_purchase(
             UNREACHABLE, 100, 0, 0, max_months=13, annual_salary_growth=0.10
@@ -118,7 +164,7 @@ class SimulateCashPurchaseTests(unittest.TestCase):
         self.assertEqual(history[25]["expense"], 10_609_000)
 
     def test_zero_expense_growth_matches_old_rule(self):
-        arguments = dict(max_months=120, annual_salary_growth=0.07, annual_savings_rate=0.06)
+        arguments = {"max_months": 120, "annual_salary_growth": 0.07, "annual_savings_rate": 0.06}
         old = simulate_cash_purchase(900_000_000, 20_000_000, 8_000_000, 50_000_000, **arguments)
         new = simulate_cash_purchase(
             900_000_000, 20_000_000, 8_000_000, 50_000_000, annual_expense_growth=0.0, **arguments
@@ -238,18 +284,18 @@ class SimulateCashPurchaseTests(unittest.TestCase):
 
     def test_calculate_matches_simulate(self):
         cases = (
-            dict(house_price=200, monthly_income=15, monthly_expense=5, initial_savings=100),
-            dict(
-                house_price=1_000_000,
-                monthly_income=30_000,
-                monthly_expense=10_000,
-                initial_savings=50_000,
-                transaction_fee=5_000,
-                annual_savings_rate=0.05,
-                annual_salary_growth=0.08,
-                annual_house_price_growth=0.04,
-            ),
-            dict(house_price=200, monthly_income=5, monthly_expense=5, initial_savings=100),
+            {"house_price": 200, "monthly_income": 15, "monthly_expense": 5, "initial_savings": 100},
+            {
+                "house_price": 1_000_000,
+                "monthly_income": 30_000,
+                "monthly_expense": 10_000,
+                "initial_savings": 50_000,
+                "transaction_fee": 5_000,
+                "annual_savings_rate": 0.05,
+                "annual_salary_growth": 0.08,
+                "annual_house_price_growth": 0.04,
+            },
+            {"house_price": 200, "monthly_income": 5, "monthly_expense": 5, "initial_savings": 100},
         )
         for kwargs in cases:
             with self.subTest(kwargs=kwargs):

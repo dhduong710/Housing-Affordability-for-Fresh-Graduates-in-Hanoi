@@ -21,6 +21,7 @@ tiền mua một căn nhà, không vay ngân hàng.
 | `annual_salary_growth` | Tốc độ tăng lương/năm | 0 |
 | `annual_house_price_growth` | Tốc độ tăng giá nhà/năm | 0 |
 | `annual_expense_growth` | Tốc độ tăng chi tiêu/năm (ví dụ lạm phát) | 0 |
+| `reserve` | Quỹ dự phòng phải còn lại sau khi mua (VND) | 0 |
 
 ## Giả định
 
@@ -38,9 +39,10 @@ tiền mua một căn nhà, không vay ngân hàng.
    tháng 13: 10,3 triệu). Mức tăng 0 cho đúng kết quả cũ.
 6. **Giá nhà tăng liên tục theo tháng:** giá tháng m = giá ban đầu × (1 + tăng giá)^(m / 12).
    Ví dụ 1.200 VND tăng 21%/năm → tháng 12: 1.452, tháng 24: 1.757.
-7. **Mục tiêu mua:** cần có giá nhà tại tháng đó + phí giao dịch của tháng đó (phí cố
-   định, hoặc tỷ lệ × giá tháng đó: 0,5% của 4 tỷ là 20 triệu, của 8 tỷ là 40 triệu).
-   Tháng mua là tháng đầu tiên số dư ≥ mục tiêu (có thể là tháng 0).
+7. **Mục tiêu mua:** cần có giá nhà tại tháng đó + phí giao dịch của tháng đó + quỹ dự
+   phòng. Phí có thể cố định hoặc bằng tỷ lệ × giá tháng đó (0,5% của 4 tỷ là 20 triệu,
+   của 8 tỷ là 40 triệu). Tháng mua là tháng đầu tiên số dư ≥ mục tiêu (có thể là tháng 0).
+   Quỹ dự phòng vẫn nằm trong số dư để tính lãi trước khi mua, và được giữ lại sau khi mua.
 8. **Giới hạn thời gian:** nếu hết `max_months` mà chưa đủ tiền thì trả về `None`.
    `None` chỉ có nghĩa "không mua được trong khoảng thời gian và giả định đã chọn".
 9. **Lịch sử:** mỗi tháng một dòng gồm `month`, `income`, `expense`, `interest`,
@@ -61,6 +63,7 @@ mọi tham số tùy chọn bằng 0, và mở rộng thêm:
 - giá nhà tăng dần theo tháng;
 - chi tiêu tăng theo bậc mỗi 12 tháng (tùy chọn);
 - cộng phí giao dịch vào mục tiêu cần đạt (cố định hoặc theo giá tháng mua);
+- giữ lại quỹ dự phòng sau khi mua (mặc định 0);
 - trả về lịch sử từng tháng để vẽ biểu đồ.
 
 Vay ngân hàng được mô phỏng riêng trong `mortgage.py`, ba kịch bản và giá nhà từ mô hình
@@ -101,7 +104,8 @@ ML trong `scenarios.py` (xem các phần dưới). Chưa mô phỏng: thuế, b�
 4. **Làm tròn:** lãi và khoản trả làm tròn đến 1 VND (ROUND_HALF_UP). Tháng cuối trả nốt
    phần chênh lệch để dư nợ về đúng 0.
 5. **Ba mốc thời gian.** Gọi vốn khả dụng A = max(0, tiết kiệm − phí − quỹ dự phòng).
-   - `cash`: đủ tiền mua bằng tiền mặt (giá + phí), giống `simulate_cash_purchase`.
+   - `cash`: đủ tiền mua bằng tiền mặt và giữ dự phòng (giá + phí + quỹ dự phòng),
+     giống `simulate_cash_purchase`.
    - `down_payment`: A ≥ tỷ lệ tối thiểu × giá tháng đó.
    - `affordable_loan` (trên app ghi "Đạt điều kiện trả nợ mô phỏng"): đã đủ trả trước
      tối thiểu; trả trước thực tế D = min(giá, A) ở chế độ `minimum` (mặc định), hoặc

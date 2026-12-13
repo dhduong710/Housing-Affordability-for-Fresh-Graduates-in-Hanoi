@@ -38,7 +38,8 @@ Let A(t) = max(0, S(t) − F − R) be the money available for the down payment,
 
 1. **Down payment:** A(t) ≥ d × P(t).
 2. **Loan passes the simulated repayment test:** the down payment is reached; the actual down payment is D = min(P(t), A(t)), so all available savings go in and the loan L = P(t) − D is as small as possible; the **highest** payment of L over the whole loan (after the promotion ends) ≤ DTI × I(t); and I(t) − E(t) − highest payment ≥ a buffer (default 0). Only income and expenses at the purchase month count (month 0: today's values), not future changes; cash flow after the purchase is not simulated. A fixed mode (D = d × P(t), the rule of the first version) is kept as an option.
-3. **Cash:** S(t) ≥ P(t) + F.
+3. **Cash:** S(t) ≥ P(t) + F + R. The reserve stays in savings and earns interest
+   before the purchase; it remains available after paying the price and fee.
 
 A milestone not met within the horizon (30 years in the app) is reported as not reached within that horizon, not as "never". If cash is possible before or in the same month as a loan that passes the test, no loan is simulated and the loan milestone is `cash_first` (shown as "cash first"); a loan of 0 is therefore never reported as a loan. The repayment test is a check under the stated assumptions (DTI, buffer, rate schedule); it does not consider documents, age, bank valuation, loan limits or credit approval. A declining-balance method (equal principal, interest on the remaining balance) is also available. With all optional rates set to 0, the savings rule reduces to the team plan's S(t+1) = S(t) + I − E. The first version charged the fee on the starting price, F = 0.5% × P(0); with f = 0 or no price growth both rules give the same results.
 
@@ -202,16 +203,22 @@ Training listings are the rows per district in M5's development (training) set. 
 
 | Team plan PASS criterion | Evidence |
 | --- | --- |
-| Results match formulas and tests | 111 M6 unit tests: `test_simulation` 28, `test_mortgage` 30, `test_scenarios` 18, `test_dashboard` 35. They cover hand-worked examples, r = 0, month 0, expenses ≥ income, down payment reached but loan never affordable, rate reset after the promotion, invalid input and not reached, plus the team leader's regression cases: 90% of the price saved gives a 10% loan (3 bn price, 2.7 bn saved: loan 300 million instead of 2.1 billion), savings covering the whole price give a cash purchase with no loan schedule, and the app renders when only month 0 exists; expenses growing after each 12 months (10 → 10.3 million at month 13), the fee following the price (4 → 8 billion: 20 → 40 million), the buffer checked with that month's expenses, a deficit kept negative, and the loan KPIs and failing-condition text. |
-| App runs from a clean environment | Fresh clone and new Python 3.12 environment: 117 tests pass (the 111 above plus M5's 6 `test_ml_v2`), including six app smoke tests (model and typed price with both down payment rules; typed base-scenario values and the district comparison; savings covering the price; deficit warning, new inputs and loan KPIs; data and model tabs; model failure). A Windows clone first failed the model hash check because of line endings; fixed with `.gitattributes`. |
+| Results match formulas and tests | 120 M6 tests: `test_simulation` 33, `test_mortgage` 33, `test_scenarios` 18, `test_dashboard` 36. They cover hand-worked examples, r = 0, month 0, expenses ≥ income, down payment reached but loan never affordable, rate reset after the promotion, invalid input and not reached, plus the team leader's regression cases: 90% of the price saved gives a 10% loan (3 bn price, 2.7 bn saved: loan 300 million instead of 2.1 billion), savings covering the whole price give a cash purchase with no loan schedule, and the app renders when only month 0 exists; expenses growing after each 12 months (10 → 10.3 million at month 13), the fee following the price (4 → 8 billion: 20 → 40 million), the buffer checked with that month's expenses, a deficit kept negative, and the loan KPIs and failing-condition text. Nine reserve regression tests cover the cash target, interest on the full balance, purchase-month fees, input validation, both down payment modes, cash versus loan and the chart. |
+| App runs from a clean environment | Isolated Python 3.12 environment with `deploy/requirements.txt`: 126 tests pass (the 120 above plus M5's 6 `test_ml_v2`), including six app smoke tests (model and typed price with both down payment rules; typed base-scenario values and the district comparison; savings covering the price with and without a reserve; deficit warning, new inputs and loan KPIs; data and model tabs; model failure). A Windows clone first failed the model hash check because of line endings; fixed with `.gitattributes`. |
 | Scenarios and limits shown | Assumptions table with sources in the app (typed values marked); model error and warnings shown next to prices. |
 | Offline demo or fallback screenshots | `results/m6/*.png`; typed-price mode works without the model. |
+
+**Reserve regression example.** With a price of 3 billion VND, a fixed fee of 15 million,
+savings of 3.015 billion and a reserve of 500 million, the cash target is 3.515 billion.
+At 25 million income and 10 million expenses per month, with all interest and growth
+rates set to 0, the first cash month is 34; 510 million remains after the purchase.
+Savings of exactly 3.515 billion allow a cash purchase at month 0 with 500 million left.
 
 ## 7. Limitations
 
 - Scenarios, not forecasts. Growth rates and rates after the promotion are assumptions.
 - Prices are advertised listing prices, not transaction prices. The model's high/low prices are not prediction intervals, and its MAE (about 1.25 billion VND) is large relative to apartment prices.
-- By default all savings after the fee go into the down payment and the reserve is 0, so the buyer keeps no cash after the purchase; a reserve can be set in the app.
+- By default all savings after the fee go into the down payment and the reserve is 0, so the buyer keeps no cash after the purchase; a reserve can be set in the app and is kept for both cash purchases and purchases with a loan.
 - Income and expenses are the user's figures. Expense growth is a single typed rate for all scenarios (default 0, i.e. no inflation); income and expenses change once a year; job loss is not modelled. A deficit is shown but no consumer-loan interest is charged on it.
 - The repayment test (DTI, buffer, rate schedule) is not a credit decision: documents, age, bank valuation (assumed equal to the purchase price) and loan limits are not checked. Early repayment fees, insurance, taxes and purchase costs beyond the 0.5% fee (on the price of the purchase month) are not included. Cash flow after the purchase is not simulated.
 - The data tab shows M4's figures as delivered; at the time of writing the figures use 11,051 listings while the text of `eda_findings.md` still says 11,424.

@@ -196,7 +196,7 @@ Trên WSL/Linux (đã `source .venv/bin/activate`), chạy cùng lúc 4 file M6 
 python -m unittest tests.test_simulation tests.test_mortgage tests.test_scenarios tests.test_dashboard tests.test_ml_v2 -v
 ```
 
-Kết quả mong đợi: 117 test OK. Lệnh `unittest discover -s tests` không có `-p` sẽ chạy cả test thu
+Kết quả mong đợi: 126 test OK. Lệnh `unittest discover -s tests` không có `-p` sẽ chạy cả test thu
 thập dữ liệu của các thành viên khác (cần thêm Playwright/trình duyệt); test nào bị skip thì
 unittest ghi rõ lý do, không tính là đã chạy.
 
