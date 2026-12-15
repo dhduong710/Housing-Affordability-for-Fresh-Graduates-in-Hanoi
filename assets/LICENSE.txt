@@ -29,3 +29,9 @@ Original illustrations generated with the built-in imagegen tool for this
 project, following the approved mint / lilac / aqua property illustration style.
 Prompt: three equal panels, apartment building, valuation report, and keys with
 a handshake; thin plum outlines, purple paths, no text, on pastel backgrounds.
+
+purchase-milestones.webp
+Original illustrations created with the built-in imagegen tool for this project,
+then encoded as WebP for the app. Prompt: three miniature product-photo scenes
+on mint, pink and aqua backgrounds: a house maquette, savings folder with coins,
+and silver property keys on a document; restrained plum accents, no text.

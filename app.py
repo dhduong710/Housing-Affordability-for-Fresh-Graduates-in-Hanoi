@@ -4,7 +4,7 @@ Run from the repository root (PowerShell):
     $env:PYTHONUTF8=1
     .\\.venv\\Scripts\\python.exe -m streamlit run app.py
 
-Property website layout inspired by Zoopla: a photo with native Streamlit inputs,
+Property website layout inspired by Zoopla: native sidebar inputs, photography,
 plain results and local pastel illustrations. Calculations stay in src/simulation.
 """
 
@@ -19,7 +19,6 @@ import pandas as pd
 import streamlit as st
 
 from src.simulation.dashboard import (
-    LOAN_MILESTONE_LABEL,
     SCENARIO_COLORS,
     SCENARIO_LABELS,
     assumptions_frame,
@@ -67,14 +66,16 @@ st.set_page_config(page_title="Hanoi housing | Home affordability", page_icon=":
 
 @st.cache_data
 def asset_uri(name):
-    """Embed the two local images once; works with both deployment entry points."""
+    """Cache local images; works with both deployment entry points."""
     path = Path(__file__).resolve().parent / "assets" / name
-    mime = "image/png" if path.suffix == ".png" else "image/jpeg"
+    mime = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp"}[path.suffix]
     return f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode("ascii")
 
 
 st.html(
     """<style>
+:root { --housing-photo:url("__HERO__"); --housing-illustrations:url("__GUIDES__");
+  --housing-milestones:url("__MILESTONES__"); }
 [data-testid="stMainBlockContainer"] { max-width:1180px; padding-top:4.5rem; }
 [data-testid="stMetricValue"] { font-variant-numeric:tabular-nums; font-weight:600; }
 [data-testid="stMetricLabel"] p { color:#68616f; }
@@ -85,14 +86,14 @@ st.html(
 .site-brand { color:#6840c6; font-size:1.55rem; font-weight:600; letter-spacing:-0.03em; }
 .site-course { color:#68616f; font-size:0.75rem; }
 .breadcrumb { font-size:0.8rem; color:#68616f; margin:0.5rem 0 1rem; }
-.st-key-property-hero { background-image:url("__HERO__"); background-size:cover;
-  background-position:center; border-radius:14px; padding:1.5rem; }
-.st-key-property-search { background:#fff; color:#322744; padding:1.25rem;
-  border-radius:10px; box-shadow:0 2px 10px #32274418; }
-.st-key-property-search h2 { font-size:1.4rem; padding-top:0; }
-.st-key-property-search [data-testid="stRadio"] [role="radiogroup"] { gap:1rem; }
-.st-key-property-search [data-testid="stExpander"] { border-radius:4px; }
-.st-key-property-search [data-testid="stForm"] { padding:0; }
+.property-banner { height:clamp(170px,20vw,250px); background-image:var(--housing-photo);
+  background-size:cover; background-position:center; border-radius:14px; }
+[data-testid="stSidebar"] { border-right:1px solid #dedbe2;
+  background-image:linear-gradient(180deg,rgba(248,246,252,0.82),rgba(248,246,252,0.94)),
+    var(--housing-photo);
+  background-size:cover; background-position:64% center; }
+[data-testid="stSidebarContent"] { background:transparent; }
+[data-testid="stSidebar"] [data-testid="stExpander"] { background-color:rgba(255,255,255,0.82); }
 .photo-credit { color:#68616f; text-align:right; font-size:0.7rem; margin-top:0.35rem; }
 .estimate-overview { display:grid; grid-template-columns:1fr 1.25fr; gap:2rem;
   padding:1.25rem 0; }
@@ -103,14 +104,18 @@ st.html(
 .milestones { display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
   gap:1.25rem; padding:1.25rem 0; border-block:1px solid #dedbe2; margin-bottom:1rem; }
 .milestones > div + div { border-left:1px solid #dedbe2; padding-left:1.25rem; }
+.milestone-item { display:flex; align-items:center; gap:0.8rem; min-width:0; }
+.milestone-art { display:block; width:56px; height:56px; flex:0 0 56px;
+  border-radius:7px; background-image:var(--housing-milestones);
+  background-size:300% 100%; background-repeat:no-repeat; }
 .milestone-value { display:block; font-size:1.1rem; font-weight:600; }
 .guides { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.2rem;
   margin:0.75rem 0 1.5rem; }
-.guide-picture { aspect-ratio:1.5; border-radius:7px; background-image:url("__GUIDES__");
+.guide-picture { aspect-ratio:1.5; border-radius:7px; background-image:var(--housing-illustrations);
   background-size:300% auto; background-repeat:no-repeat; }
-.guide-picture.prices { background-position:0% 55%; background-color:#d5efcf; }
-.guide-picture.savings { background-position:50% 55%; background-color:#edcbed; }
-.guide-picture.buying { background-position:100% 55%; background-color:#dff3f4; }
+.guide-picture.prices, .milestone-art.prices { background-position:0% 55%; background-color:#d5efcf; }
+.guide-picture.savings, .milestone-art.savings { background-position:50% 55%; background-color:#edcbed; }
+.guide-picture.buying, .milestone-art.buying { background-position:100% 55%; background-color:#dff3f4; }
 .guides h3 { font-size:1.05rem; font-weight:600; margin:0.85rem 0 0.35rem; padding:0; }
 .guides p { color:#68616f; font-size:0.85rem; line-height:1.55; margin:0 0 0.5rem; }
 .guides a { color:#6840c6; font-size:0.85rem; text-underline-offset:3px; }
@@ -122,12 +127,7 @@ st.html(
   font-size:0.75rem; color:#68616f; }
 @media (max-width:900px) {
   [data-testid="stMainBlockContainer"] { padding:4.5rem 1rem 1rem; }
-  .st-key-property-hero { padding:1rem; padding-top:180px; background-position:center top; }
-  .st-key-property-hero [data-testid="stHorizontalBlock"]:has(.st-key-property-search) {
-    flex-direction:column; }
-  .st-key-property-hero [data-testid="stColumn"]:has(.st-key-property-search) {
-    width:100%; flex:1 1 100%; min-width:100%; }
-  .st-key-property-search { padding:1rem; }
+  .property-banner { height:170px; }
   .estimate-overview { grid-template-columns:1fr; gap:1rem; }
   .milestones, .guides { grid-template-columns:1fr; }
   .milestones > div + div { border-left:0; padding:0.75rem 0 0;
@@ -137,6 +137,7 @@ st.html(
 }
 </style>""".replace("__HERO__", asset_uri("property-hero.jpg"))
     .replace("__GUIDES__", asset_uri("housing-guides.png"))
+    .replace("__MILESTONES__", asset_uri("purchase-milestones.webp"))
 )
 
 TARGET_COLORS = {"Down payment target": "#a89eaf", "Cash purchase target": "#4e435d"}
@@ -353,187 +354,188 @@ with plan_tab:
 # ---------------------------------------------------------------- Apartment and finance inputs
 prediction = None
 manual_price = None
-with plan_tab, st.container(key="property-hero"):
-    hero_input, _ = st.columns([0.43, 0.57], gap="large")
-    with hero_input, st.container(key="property-search"):
-        st.subheader("Find out when you could buy")
-        price_mode = st.radio(
-            "Apartment price", ["Predicted price", "Your price"], horizontal=True, key="price_mode",
-            help="Estimate the asking price from location, area and room counts with the v2 model.",
-            label_visibility="collapsed",
-        )
-        if price_mode == "Predicted price":
-            try:
-                model, meta = get_model()
-            except Exception as error:  # missing package, hash mismatch, encoding...
-                st.error(
-                    f"Could not load the price model ({error}). Choose 'Your price' instead. "
-                    "On Windows, set `$env:PYTHONUTF8=1` before starting the app."
-                )
-                model = meta = None
-            if meta is not None:
-                locations = meta["locations"]
-                districts = sorted(locations)
-                # Default: the reference apartment in README_ML_FINAL.md (Hà Đông, 70 m², 2/2).
-                district_column, ward_column = st.columns(2)
-                district = district_column.selectbox(
-                    "District", districts,
-                    index=districts.index("Hà Đông") if "Hà Đông" in districts else 0,
-                    key="district",
-                )
-                wards = sorted(locations[district])
-                ward = ward_column.selectbox(
-                    "Ward / area", wards,
-                    index=wards.index("Hà Đông mới") if "Hà Đông mới" in wards else 0,
-                    key="ward",
-                )
-                support = locations[district][ward]
-                low, high = meta["area_range_m2"]
-                area_column, *room_columns = st.columns(3)
-                area = area_column.number_input(
-                    "Area (m²)", min_value=float(low), max_value=float(high), value=70.0,
-                    step=1.0, format="%.0f", key="area",
-                    help=f"This area has {support['n']} listings, with areas of "
-                    f"{support['area_min']:g}–{support['area_max']:g} m².",
-                )
-                room_choices = {}
-                for column, (name, label) in zip(
-                    room_columns, (("bedrooms", "Bedrooms"), ("bathrooms", "Bathrooms"))
-                ):
-                    lo, hi = meta["room_ranges"][name]
-                    options = ["Unknown"] + list(range(int(lo), int(hi) + 1))
-                    choice = column.selectbox(label, options, index=options.index(2), key=name)
-                    room_choices[name] = None if choice == "Unknown" else choice
-                try:
-                    from src.modeling_v2.predict import predict_price
-
-                    prediction = predict_price(
-                        model, meta, area_m2=area, district_normalized=district,
-                        ward_normalized=ward, **room_choices,
-                    )
-                except ValueError as error:
-                    st.error(f"The model could not estimate this apartment ({error}). Choose 'Your price' instead.")
-        if price_mode == "Your price" or prediction is None:
-            price_ty = st.number_input(
-                "Price (billion VND)", min_value=0.1, value=3.0, step=0.1, format="%.2f",
-                key="manual_price",
+with st.sidebar:
+    st.subheader("Apartment")
+    price_mode = st.radio(
+        "Apartment price", ["Predicted price", "Your price"], horizontal=True, key="price_mode",
+        help="Estimate the asking price from location, area and room counts with the v2 model.",
+        label_visibility="collapsed",
+    )
+    if price_mode == "Predicted price":
+        try:
+            model, meta = get_model()
+        except Exception as error:  # missing package, hash mismatch, encoding...
+            st.error(
+                f"Could not load the price model ({error}). Choose 'Your price' instead. "
+                "On Windows, set `$env:PYTHONUTF8=1` before starting the app."
             )
-            manual_price = to_vnd(price_ty, "ty")
+            model = meta = None
+        if meta is not None:
+            locations = meta["locations"]
+            districts = sorted(locations)
+            # Default: the reference apartment in README_ML_FINAL.md (Hà Đông, 70 m², 2/2).
+            district = st.selectbox(
+                "District", districts,
+                index=districts.index("Hà Đông") if "Hà Đông" in districts else 0,
+                key="district",
+            )
+            wards = sorted(locations[district])
+            ward = st.selectbox(
+                "Ward / area", wards,
+                index=wards.index("Hà Đông mới") if "Hà Đông mới" in wards else 0,
+                key="ward",
+            )
+            support = locations[district][ward]
+            low, high = meta["area_range_m2"]
+            area = st.number_input(
+                "Area (m²)", min_value=float(low), max_value=float(high), value=70.0,
+                step=1.0, format="%.0f", key="area",
+                help=f"This area has {support['n']} listings, with areas of "
+                f"{support['area_min']:g}–{support['area_max']:g} m².",
+            )
+            room_choices = {}
+            room_columns = st.columns(2)
+            for column, (name, label) in zip(
+                room_columns, (("bedrooms", "Bedrooms"), ("bathrooms", "Bathrooms"))
+            ):
+                lo, hi = meta["room_ranges"][name]
+                options = ["Unknown"] + list(range(int(lo), int(hi) + 1))
+                choice = column.selectbox(label, options, index=options.index(2), key=name)
+                room_choices[name] = None if choice == "Unknown" else choice
+            try:
+                from src.modeling_v2.predict import predict_price
 
-        # Team request: edit several values, then compute once ("Check affordability"). The
-        # apartment inputs above stay outside the form so the ward list follows the district.
-        finance = st.form("finance", border=False)
-        with finance:
-            with st.popover("Finances and assumptions", width="stretch"):
-                with st.expander("Finances and savings"):
-                    income = to_vnd(
-                        st.number_input("Monthly income (million VND)", min_value=0.0, value=25.0, step=0.5,
-                                        format="%.1f", key="income",
-                                        help="Monthly take-home income, rather than an advertised salary."),
-                        "trieu",
-                    )
-                    expense = to_vnd(
-                        st.number_input("Monthly expenses (million VND)", min_value=0.0, value=10.0, step=0.5,
-                                        format="%.1f", key="expense"),
-                        "trieu",
-                    )
-                    expense_growth = st.number_input(
-                        "Annual expense growth (%)", min_value=0.0, max_value=20.0, value=0.0, step=0.5,
-                        format="%.1f", key="expense_growth",
-                        help="For example, inflation. Default 0 keeps expenses fixed. Updated every 12 months, "
-                        "like salary; applies to all three scenarios.",
-                    )
-                    savings = to_vnd(
-                        st.number_input("Current savings (million VND)", min_value=0.0, value=200.0,
-                                        step=10.0, format="%.0f", key="savings"),
-                        "trieu",
-                    )
+                prediction = predict_price(
+                    model, meta, area_m2=area, district_normalized=district,
+                    ward_normalized=ward, **room_choices,
+                )
+            except ValueError as error:
+                st.error(f"The model could not estimate this apartment ({error}). Choose 'Your price' instead.")
+    if price_mode == "Your price" or prediction is None:
+        price_ty = st.number_input(
+            "Price (billion VND)", min_value=0.1, value=3.0, step=0.1, format="%.2f",
+            key="manual_price",
+        )
+        manual_price = to_vnd(price_ty, "ty")
 
-                defaults = get_scenarios()["base"]["parameters"]
-                with st.expander("Base scenario assumptions"):
-                    salary_growth = st.number_input(
-                        "Annual salary growth (%)", 0.0, 30.0, percent(defaults["annual_salary_growth"]),
-                        0.5, format="%.1f", key="salary_growth",
-                        help="Default 7%: midpoint of the projected 5–10% salary growth in 2027 (Robert Walters).",
-                    )
-                    house_growth = st.number_input(
-                        "Annual house price growth (%)", 0.0, 30.0,
-                        percent(defaults["annual_house_price_growth"]), 0.5, format="%.1f",
-                        key="house_growth", help="The default 5% is a project assumption.",
-                    )
-                    down_payment = st.number_input(
-                        "Minimum down payment (%)", 10.0, 100.0, percent(defaults["down_payment_ratio"]),
-                        5.0, format="%.0f", key="down_payment",
-                        help="Minimum share of the house price paid from your savings; the rest may be borrowed.",
-                    )
-                    term_years = st.number_input(
-                        "Loan term (years)", 1, 35, defaults["loan_term_months"] // 12, 1,
-                        key="term_years",
-                    )
-                    promo_rate = st.number_input(
-                        "Promotional loan rate (%/year)", 0.0, 30.0, percent(defaults["promo_rate"]), 0.25,
-                        format="%.2f", key="promo_rate",
-                    )
-                    promo_months = st.number_input(
-                        "Promotional period (months)", 0, 60, defaults["promo_months"], 6, key="promo_months",
-                    )
-                    post_rate = st.number_input(
-                        "Post-promotion loan rate (%/year)", 0.0, 30.0, percent(defaults["post_promo_rate"]),
-                        0.25, format="%.2f", key="post_rate",
-                    )
-                    dti = st.number_input(
-                        "Maximum debt-to-income ratio (%)", 10.0, 100.0, percent(defaults["max_dti"]), 1.0,
-                        format="%.0f", key="dti",
-                        help="The peak monthly repayment must stay within this share of monthly income (DTI).",
-                    )
-                    savings_rate = st.number_input(
-                        "Savings interest (%/year)", 0.0, 20.0, percent(defaults["annual_savings_rate"]), 0.1,
-                        format="%.1f", key="savings_rate",
-                        help="Interest on positive savings balances, credited monthly.",
-                    )
-                    fee_rate = st.number_input(
-                        "Purchase fee (% of house price)", 0.0, 10.0, percent(defaults["transaction_fee_ratio"]),
-                        0.1, format="%.1f", key="fee_rate",
-                        help="Applied to the house price in the purchase month. Default 0.5% represents the registration fee.",
-                    )
-                    st.form_submit_button(
-                        "Restore defaults", on_click=reset_base_inputs, type="tertiary", key="reset_base"
-                    )
+    # Team request: edit several values, then compute once ("Check affordability"). The
+    # apartment inputs above stay outside the form so the ward list follows the district.
+    finance = st.form("finance", border=False)
+    with finance:
+        st.subheader("Finances")
+        income = to_vnd(
+            st.number_input("Monthly income (million VND)", min_value=0.0, value=25.0, step=0.5,
+                            format="%.1f", key="income",
+                            help="Monthly take-home income, rather than an advertised salary."),
+            "trieu",
+        )
+        expense = to_vnd(
+            st.number_input("Monthly expenses (million VND)", min_value=0.0, value=10.0, step=0.5,
+                            format="%.1f", key="expense"),
+            "trieu",
+        )
+        savings = to_vnd(
+            st.number_input("Current savings (million VND)", min_value=0.0, value=200.0,
+                            step=10.0, format="%.0f", key="savings"),
+            "trieu",
+        )
 
-                with st.expander("Loan options"):
-                    down_label = st.radio(
-                        "Down payment approach", list(DOWN_MODES), key="down_mode",
-                        help="Use available savings: savings after fees and the cash reserve go towards the down "
-                        "payment to minimise borrowing. Minimum percentage: pay exactly the specified share, "
-                        "then borrow the rest.",
-                    )
-                    reserve = to_vnd(
-                        st.number_input("Cash reserve to keep (million VND)", min_value=0.0, value=0.0,
-                                        step=10.0, format="%.0f", key="reserve",
-                                        help="Savings kept after purchase, excluded from both the down payment and cash purchase budget."),
-                        "trieu",
-                    )
-                    method_label = st.radio(
-                        "Repayment method", ["Annuity", "Equal principal"], key="method",
-                        help="Equal principal: principal is repaid evenly; interest is charged on the remaining balance, "
-                        "so the first month has the highest payment.",
-                    )
-                    rate_shift = st.slider(
-                        "Post-promotion rate stress (percentage points)", 0.0, 3.0, 0.0, 0.5, key="rate_shift",
-                        help="Add this increase to the post-promotion rate in all three scenarios.",
-                    )
-                    buffer = to_vnd(
-                        st.number_input("Minimum monthly buffer (million VND)", min_value=0.0, value=0.0,
-                                        step=1.0, format="%.1f", key="buffer",
-                                        help="Money that must remain each month after living costs and loan repayments."),
-                        "trieu",
-                    )
-                    years = st.slider("Simulation horizon (years)", 5, 50, 30, key="years")
-            st.caption(f"Monthly income {format_vnd(income)} · Expenses {format_vnd(expense)}")
-            st.form_submit_button("Check affordability", type="primary", key="calc", width="stretch")
+        defaults = get_scenarios()["base"]["parameters"]
+        with st.expander("Base scenario assumptions"):
+            salary_growth = st.number_input(
+                "Annual salary growth (%)", 0.0, 30.0, percent(defaults["annual_salary_growth"]),
+                0.5, format="%.1f", key="salary_growth",
+                help="Default 7%: midpoint of the projected 5–10% salary growth in 2027 (Robert Walters).",
+            )
+            house_growth = st.number_input(
+                "Annual house price growth (%)", 0.0, 30.0,
+                percent(defaults["annual_house_price_growth"]), 0.5, format="%.1f",
+                key="house_growth", help="The default 5% is a project assumption.",
+            )
+            down_payment = st.number_input(
+                "Minimum down payment (%)", 10.0, 100.0, percent(defaults["down_payment_ratio"]),
+                5.0, format="%.0f", key="down_payment",
+                help="Minimum share of the house price paid from your savings; the rest may be borrowed.",
+            )
+            term_years = st.number_input(
+                "Loan term (years)", 1, 35, defaults["loan_term_months"] // 12, 1,
+                key="term_years",
+            )
+            promo_rate = st.number_input(
+                "Promotional loan rate (%/year)", 0.0, 30.0, percent(defaults["promo_rate"]), 0.25,
+                format="%.2f", key="promo_rate",
+            )
+            promo_months = st.number_input(
+                "Promotional period (months)", 0, 60, defaults["promo_months"], 6, key="promo_months",
+            )
+            post_rate = st.number_input(
+                "Post-promotion loan rate (%/year)", 0.0, 30.0, percent(defaults["post_promo_rate"]),
+                0.25, format="%.2f", key="post_rate",
+            )
+            dti = st.number_input(
+                "Maximum debt-to-income ratio (%)", 10.0, 100.0, percent(defaults["max_dti"]), 1.0,
+                format="%.0f", key="dti",
+                help="The peak monthly repayment must stay within this share of monthly income (DTI).",
+            )
+            savings_rate = st.number_input(
+                "Savings interest (%/year)", 0.0, 20.0, percent(defaults["annual_savings_rate"]), 0.1,
+                format="%.1f", key="savings_rate",
+                help="Interest on positive savings balances, credited monthly.",
+            )
+            fee_rate = st.number_input(
+                "Purchase fee (% of house price)", 0.0, 10.0, percent(defaults["transaction_fee_ratio"]),
+                0.1, format="%.1f", key="fee_rate",
+                help="Applied to the house price in the purchase month. Default 0.5% represents the registration fee.",
+            )
+            st.form_submit_button(
+                "Restore defaults", on_click=reset_base_inputs, type="tertiary", key="reset_base"
+            )
+
+        with st.expander("Simulation and loan options"):
+            expense_growth = st.number_input(
+                "Annual expense growth (%)", min_value=0.0, max_value=20.0, value=0.0, step=0.5,
+                format="%.1f", key="expense_growth",
+                help="For example, inflation. Default 0 keeps expenses fixed. Updated every 12 months, "
+                "like salary; applies to all three scenarios.",
+            )
+            down_label = st.radio(
+                "Down payment approach", list(DOWN_MODES), key="down_mode",
+                help="Use available savings: savings after fees and the cash reserve go towards the down "
+                "payment to minimise borrowing. Minimum percentage: pay exactly the specified share, "
+                "then borrow the rest.",
+            )
+            reserve = to_vnd(
+                st.number_input("Cash reserve to keep (million VND)", min_value=0.0, value=0.0,
+                                step=10.0, format="%.0f", key="reserve",
+                                help="Savings kept after purchase, excluded from both the down payment and cash purchase budget."),
+                "trieu",
+            )
+            method_label = st.radio(
+                "Repayment method", ["Annuity", "Equal principal"], key="method",
+                help="Equal principal: principal is repaid evenly; interest is charged on the remaining balance, "
+                "so the first month has the highest payment.",
+            )
+            rate_shift = st.slider(
+                "Post-promotion rate stress (percentage points)", 0.0, 3.0, 0.0, 0.5, key="rate_shift",
+                help="Add this increase to the post-promotion rate in all three scenarios.",
+            )
+            buffer = to_vnd(
+                st.number_input("Minimum monthly buffer (million VND)", min_value=0.0, value=0.0,
+                                step=1.0, format="%.1f", key="buffer",
+                                help="Money that must remain each month after living costs and loan repayments."),
+                "trieu",
+            )
+            years = st.slider("Simulation horizon (years)", 5, 50, 30, key="years")
+        st.caption("Financial changes apply when you select Check affordability.")
+        st.form_submit_button("Check affordability", type="primary", key="calc", width="stretch")
 
 with plan_tab:
-    st.html('<p class="photo-credit">Illustrative property photograph · Property Pulse</p>')
+    st.html(
+        '<div class="property-banner" role="img" '
+        'aria-label="Illustrative photograph of a modern residential building"></div>'
+        '<p class="photo-credit">Illustrative property photograph · Property Pulse</p>'
+    )
+    st.caption("Set your apartment and finances in the sidebar, then select Check affordability.")
 
 method = "annuity" if method_label == "Annuity" else "declining"
 down_mode = DOWN_MODES[down_label]
@@ -559,14 +561,16 @@ results = simulate(
 )
 
 with plan_tab:
-    st.subheader("Your home-buying estimate")
+    st.subheader("Your home-buying estimate", anchor="estimate")
     if manual_price is None:
         st.caption(f"{area:g} m² apartment in {district} · {ward}")
     else:
         st.caption("Your apartment price, compared under three financial scenarios.")
     selected_sid = st.segmented_control(
         "Financial scenario", SCENARIO_IDS, default="base", key="selected_scenario",
-        format_func=SCENARIO_LABELS.get, label_visibility="collapsed", required=True,
+        format_func=SCENARIO_LABELS.get, required=True,
+        help="Applies to the estimate, mortgage details and charts below. "
+        "Edits to Base scenario assumptions affect only Base.",
     )
     selected = results[selected_sid]
     milestones = selected["result"]["milestones"]
@@ -588,23 +592,26 @@ with plan_tab:
         f'<p class="estimate-note">{html.escape(sub)}</p></div></div>'
     )
     cells = "".join(
+        f'<div class="milestone-item"><span class="milestone-art {art}" aria-hidden="true"></span>'
         f'<div><span class="estimate-label">{label}</span>'
-        f'<span class="milestone-value">{html.escape(short_duration(milestones[key], max_months))}</span></div>'
-        for label, key in (("Down payment", "down_payment"),
-                           ("Mortgage", "affordable_loan"), ("Full cash purchase", "cash"))
+        f'<span class="milestone-value">{html.escape(short_duration(milestones[key], max_months))}</span></div></div>'
+        for label, key, art in (("Down payment", "down_payment", "savings"),
+                                ("Mortgage", "affordable_loan", "buying"),
+                                ("Full cash purchase", "cash", "prices"))
     )
     st.html(f'<div class="milestones" aria-live="polite">{cells}</div>')
-    if changed:
+    if changed and selected_sid == "base":
         st.caption("The base scenario uses your edited assumptions.")
     if income <= expense:
         st.warning(
             "Income does not exceed expenses, leaving no savings from salary (before savings interest). "
             "Results cover the selected horizon; a missed milestone does not mean buying is never possible."
         )
-    first_deficit = deficit_month(results)
+    first_deficit = deficit_month({selected_sid: selected})
     if first_deficit is not None:
         st.warning(
-            f"Savings become negative from {format_months(first_deficit).lower()} (a deficit). "
+            f"Savings become negative from {format_months(first_deficit).lower()} "
+            f"in the {SCENARIO_LABELS[selected_sid]} scenario (a deficit). "
             "Negative balances are retained, exclude consumer loan interest, and cannot fund a purchase."
         )
     if manual_price is None:
@@ -619,30 +626,121 @@ with plan_tab:
                 "(previously reviewed data, not a new independent validation).\n"
                 "- Low/high prices are sensitivity cases, not calibrated prediction intervals."
             )
-    with st.expander("How the buying milestones are checked"):
-        st.write(LOAN_HELP)
-        st.caption("Both purchase options keep the cash reserve and cover the purchase fee.")
     st.html('<div id="scenario-details"></div>')
     with st.expander("Compare all three scenarios"):
         st.table(comparison_frame(results))
 
-    st.subheader("Take a closer look")
-    st.html(
-        '<div class="guides">'
-        '<article><div class="guide-picture prices" role="img" aria-label="Apartment building and trees"></div>'
-        '<h3>Estimate apartment prices</h3><p>Explore prices by district and apartment features.</p>'
-        '<a href="#apartment">Edit your apartment</a></article>'
-        '<article><div class="guide-picture savings" role="img" aria-label="Property report and magnifying glass"></div>'
-        '<h3>Plan your savings</h3><p>Understand income, expenses and your savings timeline.</p>'
-        '<a href="#assumptions">Review assumptions</a></article>'
-        '<article><div class="guide-picture buying" role="img" aria-label="Keys and a handshake over a loan agreement"></div>'
-        '<h3>Compare buying options</h3><p>See the difference between cash and a mortgage.</p>'
-        '<a href="#loan-schedule">View your financial timeline</a></article></div>'
-    )
+    # ---------------------------------------------------------------- Details for the selected scenario
+    st.html('<div id="loan-schedule"></div>')
+    st.subheader(f"Financial timeline — {SCENARIO_LABELS[selected_sid]}")
+    item = selected
+    sid = selected_sid
+    loan = item["result"]["loan"]
+    kpis = loan_kpis(item)
+    if kpis:
+        with st.container(border=True, key=f"card-loan-{sid}"):
+            st.markdown(f"**Mortgage details — {SCENARIO_LABELS[sid]}**")
+            # A compact grid allows long duration and money values to wrap.
+            cells = "".join(
+                f'<div><div class="k">{html.escape(label)}</div>'
+                f'<div class="v">{html.escape(value)}</div></div>'
+                for label, value in kpis
+            )
+            st.html(f'<div class="kpis">{cells}</div>')
+    else:
+        st.info(loan_gap_text(item, max_months))
+    left, right = st.columns(2)
+    with left.container(border=True, key=f"chart-savings-{sid}"):
+        st.markdown("**Savings and purchase targets**")
+        line_colors = {"Savings": SCENARIO_COLORS[sid], **TARGET_COLORS}
+        chart = (
+            alt.Chart(savings_frame(item))
+            .mark_line(strokeWidth=2.5)
+            .encode(
+                x=alt.X("Year:Q", title="Years from today"),
+                y=alt.Y("Billion VND:Q", title="Billion VND"),
+                color=alt.Color(
+                    "Series:N", title=None,
+                    scale=alt.Scale(
+                        domain=list(line_colors), range=list(line_colors.values())
+                    ),
+                    legend=alt.Legend(orient="bottom", labelLimit=0, columns=2),
+                ),
+                strokeDash=alt.StrokeDash(
+                    "Series:N", legend=None,
+                    scale=alt.Scale(domain=list(line_colors), range=[[1, 0], [6, 4], [2, 3]]),
+                ),
+            )
+        )
+        if loan:
+            # Dashed vertical line at the month the loan becomes affordable.
+            chart = chart + (
+                alt.Chart({"values": [{"Year": loan["month"] / 12}]})
+                .mark_rule(strokeDash=[6, 4], color=SCENARIO_COLORS[sid])
+                .encode(x="Year:Q")
+            )
+        st.altair_chart(chart, width="stretch")
+    with right.container(border=True, key=f"chart-income-{sid}"):
+        st.markdown("**Income and monthly repayments**")
+        income_colors = {"Income": "#7b4ce7", **PAYMENT_COLORS}
+        income_chart = (
+            alt.Chart(income_frame(item))
+            .mark_line(strokeWidth=2.5)
+            .encode(
+                x=alt.X("Year:Q", title="Years from today"),
+                y=alt.Y("Million VND:Q", title="Million VND"),
+                color=alt.Color(
+                    "Series:N", title=None,
+                    scale=alt.Scale(
+                        domain=list(income_colors), range=list(income_colors.values())
+                    ),
+                    legend=alt.Legend(orient="bottom", labelLimit=0, columns=2),
+                ),
+                strokeDash=alt.StrokeDash(
+                    "Series:N", legend=None,
+                    scale=alt.Scale(
+                        domain=list(income_colors),
+                        range=[[1, 0], [6, 4], [4, 2], [2, 3]],
+                    ),
+                ),
+            )
+        )
+        if loan:
+            income_chart = income_chart + (
+                alt.Chart({"values": [{"Year": loan["month"] / 12}]})
+                .mark_rule(strokeDash=[6, 4], color=SCENARIO_COLORS[sid])
+                .encode(x="Year:Q")
+            )
+        st.altair_chart(income_chart, width="stretch")
+    if loan:
+        with st.container(border=True, key=f"chart-loan-{sid}"):
+            st.markdown("**Yearly loan repayments**")
+            yearly = yearly_schedule_frame(loan)
+            bars = (
+                alt.Chart(yearly.melt("Loan year", ["Principal", "Interest"], "Type", "VND"))
+                .transform_calculate(trieu="datum.VND / 1000000")
+                .mark_bar()
+                .encode(
+                    x=alt.X("Loan year:O"),
+                    y=alt.Y("trieu:Q", title="Million VND", stack=True),
+                    color=alt.Color(
+                        "Type:N", title=None,
+                        scale=alt.Scale(
+                            domain=list(REPAYMENT_COLORS),
+                            range=list(REPAYMENT_COLORS.values()),
+                        ),
+                        legend=alt.Legend(orient="bottom", labelLimit=0, columns=2),
+                    ),
+                )
+            )
+            st.altair_chart(bars, width="stretch")
+        with st.expander(f"Yearly repayment schedule (loan {format_vnd(loan['loan_amount'])})"):
+            st.dataframe(yearly, hide_index=True, width="stretch")
 
     # ---------------------------------------------------------------- Districts (model price only)
     if manual_price is None:
         with st.expander("Compare districts"):
+            st.caption("This comparison uses the Base scenario for every district.")
             # Team request: 16 model predictions and simulations take a few seconds, so
             # they run only on request (not on every page load), and results computed
             # with other inputs are never shown.
@@ -717,120 +815,12 @@ with plan_tab:
                 if skipped:
                     st.caption("Skipped due to limited model support: " + ", ".join(skipped) + ".")
 
-    # ---------------------------------------------------------------- Charts per scenario
-    st.html('<div id="loan-schedule"></div>')
-    st.subheader("Explore your financial timeline")
-    for tab, sid in zip(st.tabs([SCENARIO_LABELS[sid] for sid in SCENARIO_IDS]), SCENARIO_IDS):
-        item = results[sid]
-        loan = item["result"]["loan"]
-        with tab:
-            kpis = loan_kpis(item)
-            if kpis:
-                with st.container(border=True, key=f"card-loan-{sid}"):
-                    st.markdown(f"**Mortgage when {LOAN_MILESTONE_LABEL.lower()}**")
-                    # A compact grid allows long duration and money values to wrap.
-                    cells = "".join(
-                        f'<div><div class="k">{html.escape(label)}</div>'
-                        f'<div class="v">{html.escape(value)}</div></div>'
-                        for label, value in kpis
-                    )
-                    st.html(f'<div class="kpis">{cells}</div>')
-            else:
-                st.info(loan_gap_text(item, max_months))
-            left, right = st.columns(2)
-            with left.container(border=True, key=f"chart-savings-{sid}"):
-                st.markdown("**Savings and purchase targets**")
-                line_colors = {"Savings": SCENARIO_COLORS[sid], **TARGET_COLORS}
-                chart = (
-                    alt.Chart(savings_frame(item))
-                    .mark_line(strokeWidth=2.5)
-                    .encode(
-                        x=alt.X("Year:Q", title="Year"),
-                        y=alt.Y("Billion VND:Q", title="Billion VND"),
-                        color=alt.Color(
-                            "Series:N", title=None,
-                            scale=alt.Scale(
-                                domain=list(line_colors), range=list(line_colors.values())
-                            ),
-                            legend=alt.Legend(orient="bottom", labelLimit=0, columns=2),
-                        ),
-                        strokeDash=alt.StrokeDash(
-                            "Series:N", legend=None,
-                            scale=alt.Scale(domain=list(line_colors), range=[[1, 0], [6, 4], [2, 3]]),
-                        ),
-                    )
-                )
-                if loan:
-                    # Dashed vertical line at the month the loan becomes affordable.
-                    chart = chart + (
-                        alt.Chart({"values": [{"Year": loan["month"] / 12}]})
-                        .mark_rule(strokeDash=[6, 4], color=SCENARIO_COLORS[sid])
-                        .encode(x="Year:Q")
-                    )
-                st.altair_chart(chart, width="stretch")
-            with right.container(border=True, key=f"chart-income-{sid}"):
-                st.markdown("**Income and monthly repayments**")
-                income_colors = {"Income": SCENARIO_COLORS[sid], **PAYMENT_COLORS}
-                income_chart = (
-                    alt.Chart(income_frame(item))
-                    .mark_line(strokeWidth=2.5)
-                    .encode(
-                        x=alt.X("Year:Q", title="Year"),
-                        y=alt.Y("Million VND:Q", title="Million VND"),
-                        color=alt.Color(
-                            "Series:N", title=None,
-                            scale=alt.Scale(
-                                domain=list(income_colors), range=list(income_colors.values())
-                            ),
-                            legend=alt.Legend(orient="bottom", labelLimit=0, columns=2),
-                        ),
-                        strokeDash=alt.StrokeDash(
-                            "Series:N", legend=None,
-                            scale=alt.Scale(
-                                domain=list(income_colors),
-                                range=[[1, 0], [6, 4], [4, 2], [2, 3]],
-                            ),
-                        ),
-                    )
-                )
-                if loan:
-                    income_chart = income_chart + (
-                        alt.Chart({"values": [{"Year": loan["month"] / 12}]})
-                        .mark_rule(strokeDash=[6, 4], color=SCENARIO_COLORS[sid])
-                        .encode(x="Year:Q")
-                    )
-                st.altair_chart(income_chart, width="stretch")
-            with st.container(border=True, key=f"chart-loan-{sid}"):
-                st.markdown("**Yearly loan repayments**")
-                if loan:
-                    yearly = yearly_schedule_frame(loan)
-                    bars = (
-                        alt.Chart(yearly.melt("Loan year", ["Principal", "Interest"], "Type", "VND"))
-                        .transform_calculate(trieu="datum.VND / 1000000")
-                        .mark_bar()
-                        .encode(
-                            x=alt.X("Loan year:O"),
-                            y=alt.Y("trieu:Q", title="Million VND", stack=True),
-                            color=alt.Color(
-                                "Type:N", title=None,
-                                scale=alt.Scale(
-                                    domain=list(REPAYMENT_COLORS),
-                                    range=list(REPAYMENT_COLORS.values()),
-                                ),
-                                legend=alt.Legend(orient="bottom", labelLimit=0, columns=2),
-                            ),
-                        )
-                    )
-                    st.altair_chart(bars, width="stretch")
-                else:
-                    st.caption("No mortgage meets the criteria within the simulation horizon.")
-            if loan:
-                with st.expander(f"Yearly repayment schedule (loan {format_vnd(loan['loan_amount'])})"):
-                    st.dataframe(yearly, hide_index=True, width="stretch")
-
     # ---------------------------------------------------------------- Assumptions
     st.html('<div id="assumptions"></div>')
     with st.expander("Assumptions and sources"):
+        st.write(LOAN_HELP)
+        st.caption("Both purchase options keep the cash reserve and cover the purchase fee. "
+                   "Source notes retain their original language.")
         if rate_shift:
             st.warning(f"Adding {rate_shift:g} percentage points to post-promotion rates in all three scenarios.")
         st.dataframe(assumptions_frame(used_scenarios, changed), hide_index=True, width="stretch")
@@ -842,6 +832,21 @@ with plan_tab:
             "- Method and formula details: `src/simulation/README.md`."
         )
     st.caption(DISCLAIMER)
+
+    st.subheader("Take a closer look")
+    st.html(
+        '<div class="guides">'
+        '<article><div class="guide-picture prices" role="img" aria-label="Apartment building and trees"></div>'
+        '<h3>Estimate apartment prices</h3><p>Choose the district, area and rooms in the sidebar.</p>'
+        '<a href="#estimate">Back to your estimate</a></article>'
+        '<article><div class="guide-picture savings" role="img" aria-label="Property report and magnifying glass"></div>'
+        '<h3>Plan your savings</h3><p>Understand income, expenses and your savings timeline.</p>'
+        '<a href="#assumptions">Review assumptions</a></article>'
+        '<article><div class="guide-picture buying" role="img" aria-label="Keys and a handshake over a loan agreement"></div>'
+        '<h3>Compare buying options</h3><p>See the difference between cash and a mortgage.</p>'
+        '<a href="#loan-schedule">View your financial timeline</a></article></div>'
+    )
+
 
 with data_tab:
     render_data_tab()
