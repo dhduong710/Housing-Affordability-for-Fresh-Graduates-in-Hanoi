@@ -1,7 +1,7 @@
 """Helpers for the Streamlit dashboard (app.py): unit conversion, display text, tables.
 
 Everything here is plain Python and pandas so it can be tested without Streamlit.
-Money stays in whole VND; it is converted to "triệu" / "tỷ" only for display.
+Money stays in whole VND; millions and billions are used only for display.
 """
 
 import copy
@@ -11,30 +11,30 @@ from math import isfinite
 import pandas as pd
 
 from src.simulation.mortgage import build_repayment_schedule, simulate_home_purchase
-from src.simulation.scenarios import SCENARIO_IDS, SCENARIO_LABELS, rate_schedule
+from src.simulation.scenarios import SCENARIO_IDS, rate_schedule
 
 UNIT_VND = {"trieu": 1_000_000, "ty": 1_000_000_000}
 
 # Wording (team leader's plan, F04): the loan milestone is a check under the stated
 # assumptions, not a bank approval.
-LOAN_MILESTONE_LABEL = "Đạt điều kiện trả nợ mô phỏng"
-CASH_FIRST_TEXT = "Mua thẳng trước"
+LOAN_MILESTONE_LABEL = "Affordable mortgage (simulated)"
+CASH_FIRST_TEXT = "Cash purchase first"
 
-# One colour per scenario, used only in charts (also listed in .streamlit/config.toml).
-# Orange and teal are the chart colours of shadcn/ui; the base scenario uses its near-black.
-SCENARIO_COLORS = {"conservative": "#f54900", "base": "#18181b", "optimistic": "#009689"}
+# Display labels are separate from the simulator's identifiers and source data.
+SCENARIO_LABELS = {"conservative": "Conservative", "base": "Base", "optimistic": "Optimistic"}
+SCENARIO_COLORS = {"conservative": "#a35488", "base": "#7b4ce7", "optimistic": "#167d8d"}
 
 PARAMETER_LABELS = {
-    "annual_salary_growth": "Tăng lương mỗi năm",
-    "annual_house_price_growth": "Tăng giá nhà mỗi năm",
-    "annual_savings_rate": "Lãi tiết kiệm mỗi năm",
-    "down_payment_ratio": "Trả trước tối thiểu",
-    "loan_term_months": "Kỳ hạn vay",
-    "promo_rate": "Lãi vay ưu đãi",
-    "promo_months": "Thời gian ưu đãi",
-    "post_promo_rate": "Lãi vay sau ưu đãi",
-    "max_dti": "Ngưỡng trả nợ / thu nhập (DTI)",
-    "transaction_fee_ratio": "Lệ phí trước bạ",
+    "annual_salary_growth": "Annual salary growth",
+    "annual_house_price_growth": "Annual house price growth",
+    "annual_savings_rate": "Annual savings interest",
+    "down_payment_ratio": "Minimum down payment",
+    "loan_term_months": "Loan term",
+    "promo_rate": "Promotional loan rate",
+    "promo_months": "Promotional period",
+    "post_promo_rate": "Post-promotion loan rate",
+    "max_dti": "Debt-to-income limit (DTI)",
+    "transaction_fee_ratio": "Registration fee",
 }
 
 
@@ -50,43 +50,42 @@ def to_vnd(amount, unit: str) -> int:
     return int(value.quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
-def _vn_number(value: float, decimals: int) -> str:
-    """Format with Vietnamese separators: 1.234,5 (dot for thousands, comma for decimals)."""
-    text = f"{value:,.{decimals}f}"
-    return text.replace(",", "_").replace(".", ",").replace("_", ".")
+def _number(value: float, decimals: int) -> str:
+    """English thousands and decimal separators."""
+    return f"{value:,.{decimals}f}"
 
 
 def format_vnd(value) -> str:
-    """Short display of a VND amount: '4,22 tỷ', '21,8 triệu' or '950.000 đ'."""
+    """Display VND as '4.22 billion VND', '21.8 million VND' or '950,000 VND'."""
     if value is None:
         return "–"
     sign = "-" if value < 0 else ""
     value = abs(value)
     if value >= 1_000_000_000:
-        return f"{sign}{_vn_number(value / 1_000_000_000, 2)} tỷ"
+        return f"{sign}{_number(value / 1_000_000_000, 2)} billion VND"
     if value >= 1_000_000:
-        return f"{sign}{_vn_number(value / 1_000_000, 1)} triệu"
-    return f"{sign}{_vn_number(value, 0)} đ"
+        return f"{sign}{_number(value / 1_000_000, 1)} million VND"
+    return f"{sign}{_number(value, 0)} VND"
 
 
 def duration_text(month: int) -> str:
-    """21 -> '1 năm 9 tháng', 24 -> '2 năm', 5 -> '5 tháng'."""
+    """21 -> '1 year 9 months', 24 -> '2 years', 5 -> '5 months'."""
     years, months = divmod(month, 12)
     parts = []
     if years:
-        parts.append(f"{years} năm")
+        parts.append(f"{years} year" + ("s" if years != 1 else ""))
     if months:
-        parts.append(f"{months} tháng")
+        parts.append(f"{months} month" + ("s" if months != 1 else ""))
     return " ".join(parts)
 
 
 def format_months(month) -> str:
-    """'Ngay bây giờ', 'Tháng 21 (1 năm 9 tháng)' or 'Không đạt'."""
+    """'Today', 'Month 21 (1 year 9 months)' or 'Not reached'."""
     if month is None:
-        return "Không đạt"
+        return "Not reached"
     if month == 0:
-        return "Ngay bây giờ"
-    return f"Tháng {month} ({duration_text(month)})"
+        return "Today"
+    return f"Month {month} ({duration_text(month)})"
 
 
 def loan_milestone_text(milestone: dict, max_months: int) -> str:
@@ -96,22 +95,22 @@ def loan_milestone_text(milestone: dict, max_months: int) -> str:
         return format_months(milestone["month"])
     if status == "cash_first":
         return CASH_FIRST_TEXT
-    return f"Không đạt trong {max_months // 12} năm"
+    return f"Not within {duration_text(max_months)}"
 
 
 def short_duration(milestone: dict, max_months: int) -> str:
     """Short value for a result card.
 
-    '1 năm 9 tháng', 'Ngay', 'Mua thẳng trước' or 'Không đạt trong 30 năm'.
+    '1 year 9 months', 'Today', 'Cash purchase first' or 'Not within 30 years'.
     """
     month = milestone["month"]
     if month == 0:
-        return "Ngay"
+        return "Today"
     if month is not None:
         return duration_text(month)
     if milestone.get("status") == "cash_first":
         return CASH_FIRST_TEXT
-    return f"Không đạt trong {max_months // 12} năm"
+    return f"Not within {duration_text(max_months)}"
 
 
 def headline_parts(results: dict, max_months: int) -> tuple:
@@ -120,27 +119,27 @@ def headline_parts(results: dict, max_months: int) -> tuple:
     loan_month = milestones["affordable_loan"]["month"]
     cash_month = milestones["cash"]["month"]
     if loan_month == 0:
-        return "Ngay bây giờ", "có khả năng mua căn này bằng khoản vay, theo giả định."
+        return "Today", "The simulated mortgage repayment criteria are met."
     if loan_month is not None:
-        return duration_text(loan_month), "nữa là có khả năng mua bằng khoản vay, theo giả định."
+        return duration_text(loan_month), "Until the simulated mortgage repayment criteria are met."
     if cash_month == 0:
-        return "Ngay bây giờ", "bạn đã đủ tiền mua thẳng căn này."
+        return "Today", "Enough savings for the price, fees and cash reserve."
     if cash_month is not None:
         return (
             duration_text(cash_month),
-            "nữa là đủ tiền mua thẳng (trước đó khoản vay chưa đạt điều kiện trả nợ).",
+            "Until the cash target is reached, before a mortgage meets the repayment criteria.",
         )
     return (
-        f"Không đạt trong {max_months // 12} năm",
-        "chưa mua được căn này trong thời gian mô phỏng.",
+        f"Not within {duration_text(max_months)}",
+        "Neither purchase option meets the criteria within this simulation horizon.",
     )
 
 
 def format_percent(value, decimals: int = 1) -> str:
-    """0.4086 -> '40,9%'."""
+    """0.4086 -> '40.9%'."""
     if value is None:
         return "–"
-    return f"{_vn_number(value * 100, decimals)}%"
+    return f"{_number(value * 100, decimals)}%"
 
 
 def shift_post_promo_rate(scenarios: dict, points: float) -> dict:
@@ -169,23 +168,23 @@ def comparison_frame(results: dict) -> pd.DataFrame:
         args = item["arguments"]
         max_months = args.get("max_months", 600)
         columns[SCENARIO_LABELS[sid]] = {
-            "Giá nhà hôm nay": format_vnd(item["house_price"]),
-            "Đủ tiền trả trước": format_months(milestones["down_payment"]["month"]),
+            "Current house price": format_vnd(item["house_price"]),
+            "Down payment ready": format_months(milestones["down_payment"]["month"]),
             LOAN_MILESTONE_LABEL: loan_milestone_text(milestones["affordable_loan"], max_months),
-            "Mua thẳng bằng tiền mặt": format_months(milestones["cash"]["month"]),
-            "Giá nhà lúc vay": format_vnd(loan["house_price"]) if loan else "–",
-            "Trả trước tối thiểu": format_vnd(loan["minimum_down_payment"]) if loan else "–",
-            "Trả trước thực tế + phí": (
+            "Full cash purchase": format_months(milestones["cash"]["month"]),
+            "House price at mortgage purchase": format_vnd(loan["house_price"]) if loan else "–",
+            "Minimum down payment": format_vnd(loan["minimum_down_payment"]) if loan else "–",
+            "Actual down payment + fees": (
                 format_vnd(loan["down_payment"] + loan["transaction_fee"]) if loan else "–"
             ),
-            "Khoản vay": format_vnd(loan["loan_amount"]) if loan else "–",
-            "Trả cao nhất mỗi tháng": format_vnd(loan["max_payment"]) if loan else "–",
-            "Trả nợ / thu nhập (DTI)": (
-                f"{format_percent(loan['dti'])} (ngưỡng {format_percent(args['max_dti'], 0)})"
+            "Loan amount": format_vnd(loan["loan_amount"]) if loan else "–",
+            "Peak monthly payment": format_vnd(loan["max_payment"]) if loan else "–",
+            "Debt-to-income ratio (DTI)": (
+                f"{format_percent(loan['dti'])} (limit {format_percent(args['max_dti'], 0)})"
                 if loan
-                else f"ngưỡng {format_percent(args['max_dti'], 0)}"
+                else f"limit {format_percent(args['max_dti'], 0)}"
             ),
-            "Tổng tiền lãi": format_vnd(loan["total_interest"]) if loan else "–",
+            "Total interest": format_vnd(loan["total_interest"]) if loan else "–",
         }
     return pd.DataFrame(columns)
 
@@ -206,11 +205,11 @@ def savings_frame(item: dict) -> pd.DataFrame:
         )
         year = row["month"] / 12
         for line, value in (
-            ("Tiết kiệm", row["savings"]),
-            ("Cần trả trước tối thiểu", down_payment + row["transaction_fee"] + reserve),
-            ("Cần mua thẳng", row["target_price"]),
+            ("Savings", row["savings"]),
+            ("Down payment target", down_payment + row["transaction_fee"] + reserve),
+            ("Cash purchase target", row["target_price"]),
         ):
-            rows.append({"Năm": year, "Đường": line, "Tỷ VND": value / 1e9})
+            rows.append({"Year": year, "Series": line, "Billion VND": value / 1e9})
     return pd.DataFrame(rows)
 
 
@@ -219,26 +218,26 @@ def yearly_schedule_frame(loan: dict) -> pd.DataFrame:
     rows = {}
     for item in loan["schedule"]:
         year = (item["month"] - 1) // 12 + 1
-        row = rows.setdefault(year, {"Năm vay": year, "Trả gốc": 0, "Trả lãi": 0, "Tổng trả": 0})
-        row["Trả gốc"] += item["principal"]
-        row["Trả lãi"] += item["interest"]
-        row["Tổng trả"] += item["payment"]
-        row["Dư nợ cuối năm"] = item["balance"]
+        row = rows.setdefault(year, {"Loan year": year, "Principal": 0, "Interest": 0, "Total payment": 0})
+        row["Principal"] += item["principal"]
+        row["Interest"] += item["interest"]
+        row["Total payment"] += item["payment"]
+        row["Year-end balance"] = item["balance"]
     return pd.DataFrame(list(rows.values()))
 
 
 def _display_value(name: str, value) -> str:
     if name in ("loan_term_months", "promo_months"):
-        return f"{value} tháng"
-    text = _vn_number(value * 100, 2)
-    return text.rstrip("0").rstrip(",") + "%"
+        return f"{value} months"
+    text = _number(value * 100, 2)
+    return text.rstrip("0").rstrip(".") + "%"
 
 
 def assumptions_frame(scenarios: dict, changed=()) -> pd.DataFrame:
     """Every scenario value with its observed/assumed label, source and notes.
 
     changed: base-scenario parameter names the user typed in the app (see
-    with_base_inputs); they are labelled "Bạn nhập" instead of the config source.
+    with_base_inputs); they are labelled "Your input" instead of the config source.
     """
     rows = []
     for sid in SCENARIO_IDS:
@@ -246,18 +245,18 @@ def assumptions_frame(scenarios: dict, changed=()) -> pd.DataFrame:
         for name, value in scenario["parameters"].items():
             source = scenario["sources"].get(name, {})
             if sid == "base" and name in changed:
-                kind, origin, notes = "Bạn nhập", "Nhập trong app", "Thay cho giá trị trong file"
+                kind, origin, notes = "Your input", "Entered in the app", "Overrides the configured value"
             else:
-                kind = "Quan sát" if source.get("observed/assumed") == "observed" else "Giả định"
+                kind = "Observed" if source.get("observed/assumed") == "observed" else "Assumed"
                 origin, notes = source.get("source/date", ""), source.get("notes", "")
             rows.append(
                 {
-                    "Kịch bản": SCENARIO_LABELS[sid],
-                    "Tham số": PARAMETER_LABELS.get(name, name),
-                    "Giá trị": _display_value(name, value),
-                    "Loại": kind,
-                    "Nguồn": origin,
-                    "Ghi chú": notes,
+                    "Scenario": SCENARIO_LABELS[sid],
+                    "Parameter": PARAMETER_LABELS.get(name, name),
+                    "Value": _display_value(name, value),
+                    "Type": kind,
+                    "Source": origin,
+                    "Notes": notes,
                 }
             )
     return pd.DataFrame(rows)
@@ -384,34 +383,34 @@ def district_frame(rows: list, max_months: int) -> pd.DataFrame:
     table = []
     for row in sorted(rows, key=lambda item: item["price"]):
         milestones = row["milestones"]
-        name = row["district"] + (" (đang chọn)" if row["selected"] else "")
+        name = row["district"] + (" (selected)" if row["selected"] else "")
         table.append(
             {
-                "Quận/huyện": name,
-                "Phường": row["ward"],
-                "Giá mô hình": format_vnd(row["price"]),
-                "Đủ trả trước": short_duration(milestones["down_payment"], max_months),
-                "Đạt điều kiện trả nợ": short_duration(milestones["affordable_loan"], max_months),
-                "Mua thẳng": short_duration(milestones["cash"], max_months),
-                "Thu nhập tối thiểu (DTI)": format_vnd(row["income_needed"]),
+                "District": name,
+                "Ward": row["ward"],
+                "Model estimate": format_vnd(row["price"]),
+                "Down payment ready": short_duration(milestones["down_payment"], max_months),
+                "Affordable mortgage": short_duration(milestones["affordable_loan"], max_months),
+                "Cash purchase": short_duration(milestones["cash"], max_months),
+                "Minimum income (DTI)": format_vnd(row["income_needed"]),
             }
         )
     return pd.DataFrame(table)
 
 
 DISTRICT_MILESTONES = (
-    ("Đủ trả trước", "down_payment"),
-    ("Đạt điều kiện trả nợ", "affordable_loan"),
-    ("Mua thẳng", "cash"),
+    ("Down payment ready", "down_payment"),
+    ("Affordable mortgage", "affordable_loan"),
+    ("Cash purchase", "cash"),
 )
 
 
 def district_chart_frame(rows: list, max_months: int) -> pd.DataFrame:
     """Long table for the district chart: years to the down payment, the loan test and cash.
 
-    A milestone not reached is drawn at the horizon and marked Đạt = False
+    A milestone not reached is drawn at the horizon and marked Reached = False
     (an empty marker in the app, not a result at that year). When cash comes
-    first, the loan milestone has no point (Trạng thái says so in the table).
+    first, the loan milestone has no point (Status says so in the table).
     """
     table = []
     for order, row in enumerate(sorted(rows, key=lambda item: item["price"])):
@@ -423,19 +422,19 @@ def district_chart_frame(rows: list, max_months: int) -> pd.DataFrame:
                 continue
             table.append(
                 {
-                    "Quận/huyện": row["district"],
-                    "Thứ tự": order,
-                    "Mốc": label,
-                    "Năm": (max_months if month is None else month) / 12,
-                    "Đạt": month is not None,
-                    "Trạng thái": "Đạt" if month is not None else f"Không đạt trong {max_months // 12} năm",
-                    "Đang chọn": row["selected"],
-                    "Thời gian": short_duration(milestone, max_months),
+                    "District": row["district"],
+                    "Order": order,
+                    "Milestone": label,
+                    "Year": (max_months if month is None else month) / 12,
+                    "Reached": month is not None,
+                    "Status": "Reached" if month is not None else f"Not within {duration_text(max_months)}",
+                    "Selected": row["selected"],
+                    "Time": short_duration(milestone, max_months),
                 }
             )
     return pd.DataFrame(
         table,
-        columns=["Quận/huyện", "Thứ tự", "Mốc", "Năm", "Đạt", "Trạng thái", "Đang chọn", "Thời gian"],
+        columns=["District", "Order", "Milestone", "Year", "Reached", "Status", "Selected", "Time"],
     )
 
 
@@ -461,12 +460,12 @@ def loan_if_bought(row: dict, arguments: dict) -> int:
 def income_frame(item: dict) -> pd.DataFrame:
     """Long table for the income chart of one scenario (million VND per month).
 
-    Lines: take-home income ("Thu nhập"), the most the DTI rule allows for
-    repayment ("Trần trả nợ" = max_dti x income) and the highest payment of the
-    loan needed to buy the house at that month's price and savings ("Trả góp nếu
-    mua tháng đó", see loan_if_bought). The DTI ceiling is not the only
+    Lines: take-home income ("Income"), the most the DTI rule allows for
+    repayment ("DTI repayment ceiling" = max_dti x income) and the highest payment of the
+    loan needed to buy the house at that month's price and savings ("Payment if
+    buying that month", see loan_if_bought). The DTI ceiling is not the only
     condition: the payment must also leave the minimum buffer after that
-    month's expenses ("Trần theo tiền dư" = income - expense - buffer), and the
+    month's expenses ("Budget repayment ceiling" = income - expense - buffer), and the
     minimum down payment must be saved. Expenses and the fee are those of each
     month (they can grow). History stops at the cash month, so month 0 (no cash
     flow yet) is left out.
@@ -484,13 +483,13 @@ def income_frame(item: dict) -> pd.DataFrame:
     for row in item["result"]["history"][1:]:
         year = row["month"] / 12
         for line, value in (
-            ("Thu nhập", Decimal(row["income"])),
-            ("Trần trả nợ", dti * row["income"]),
-            ("Trần theo tiền dư", Decimal(row["income"] - row["expense"] - buffer)),
-            ("Trả góp nếu mua tháng đó", ratio * loan_if_bought(row, args)),
+            ("Income", Decimal(row["income"])),
+            ("DTI repayment ceiling", dti * row["income"]),
+            ("Budget repayment ceiling", Decimal(row["income"] - row["expense"] - buffer)),
+            ("Payment if buying that month", ratio * loan_if_bought(row, args)),
         ):
-            rows.append({"Năm": year, "Đường": line, "Triệu VND": float(value) / 1e6})
-    return pd.DataFrame(rows, columns=["Năm", "Đường", "Triệu VND"])
+            rows.append({"Year": year, "Series": line, "Million VND": float(value) / 1e6})
+    return pd.DataFrame(rows, columns=["Year", "Series", "Million VND"])
 
 
 def loan_kpis(item: dict) -> list:
@@ -506,18 +505,18 @@ def loan_kpis(item: dict) -> list:
     buffer = args.get("min_monthly_buffer", 0)
     left = format_vnd(loan["monthly_buffer"])
     if buffer:
-        left += f" (tối thiểu {format_vnd(buffer)})"
+        left += f" (minimum {format_vnd(buffer)})"
     return [
-        ("Mua sau", duration_text(loan["month"]) if loan["month"] else "Ngay"),
-        ("Giá lúc mua", format_vnd(loan["house_price"])),
-        ("Trả trước tối thiểu", format_vnd(loan["minimum_down_payment"])),
-        ("Trả trước thực tế", format_vnd(loan["down_payment"])),
-        ("Lệ phí", format_vnd(loan["transaction_fee"])),
-        ("Khoản vay", format_vnd(loan["loan_amount"])),
-        ("Trả tháng đầu", format_vnd(loan["first_payment"])),
-        ("Trả cao nhất", format_vnd(loan["max_payment"])),
-        (f"Trả nợ / thu nhập (ngưỡng {format_percent(args['max_dti'], 0)})", format_percent(loan["dti"])),
-        ("Tiền dư mỗi tháng", left),
+        ("Purchase in", duration_text(loan["month"]) if loan["month"] else "Today"),
+        ("Price at purchase", format_vnd(loan["house_price"])),
+        ("Minimum down payment", format_vnd(loan["minimum_down_payment"])),
+        ("Actual down payment", format_vnd(loan["down_payment"])),
+        ("Purchase fee", format_vnd(loan["transaction_fee"])),
+        ("Loan amount", format_vnd(loan["loan_amount"])),
+        ("First payment", format_vnd(loan["first_payment"])),
+        ("Peak payment", format_vnd(loan["max_payment"])),
+        (f"Debt-to-income ratio (limit {format_percent(args['max_dti'], 0)})", format_percent(loan["dti"])),
+        ("Monthly buffer", left),
     ]
 
 
@@ -530,16 +529,16 @@ def loan_gap_text(item: dict, max_months: int) -> str:
     result = item["result"]
     milestones = result["milestones"]
     status = milestones["affordable_loan"]["status"]
-    years = max_months // 12
+    horizon = duration_text(max_months)
     if status == "reached":
         return ""
     if status == "cash_first":
         return (
-            f"{CASH_FIRST_TEXT}: {format_months(milestones['cash']['month']).lower()} đã đủ "
-            "tiền mua thẳng (giá + phí + quỹ dự phòng), nên không cần vay."
+            f"{CASH_FIRST_TEXT}: by {format_months(milestones['cash']['month']).lower()}, "
+            "savings cover the price, fees and cash reserve, so no mortgage is needed."
         )
     if milestones["down_payment"]["month"] is None:
-        return f"Không đạt trong {years} năm: chưa đủ tiền trả trước tối thiểu."
+        return f"Not within {horizon}: the minimum down payment target is not reached."
     args = item["arguments"]
     row = result["history"][-1]
     loan_amount = loan_if_bought(row, args)
@@ -559,17 +558,17 @@ def loan_gap_text(item: dict, max_months: int) -> str:
     available = row["savings"] - row["transaction_fee"] - args.get("reserve", 0)
     reasons = []
     if available < minimum:
-        reasons.append(f"tiền có {format_vnd(max(available, 0))} chưa đủ trả trước tối thiểu {format_vnd(minimum)}")
+        reasons.append(f"available savings of {format_vnd(max(available, 0))} are below the minimum down payment of {format_vnd(minimum)}")
     if payment > ceiling:
         reasons.append(
-            f"khoản trả cao nhất {format_vnd(payment)} vượt trần DTI {format_vnd(ceiling)}"
+            f"peak payment of {format_vnd(payment)} exceeds the DTI ceiling of {format_vnd(ceiling)}"
         )
     if left < buffer:
-        reasons.append(f"tiền dư {format_vnd(left)} thấp hơn mức tối thiểu {format_vnd(buffer)}")
-    detail = "; ".join(reasons) if reasons else "khoản vay chưa qua kiểm tra"
+        reasons.append(f"the monthly buffer of {format_vnd(left)} is below the required {format_vnd(buffer)}")
+    detail = "; ".join(reasons) if reasons else "the mortgage does not meet the repayment criteria"
     return (
-        f"Không đạt trong {years} năm. Ở tháng cuối mô phỏng (tháng {row['month']}): "
-        f"vay {format_vnd(loan_amount)}, {detail}."
+        f"Not within {horizon}. In the final simulated month (month {row['month']}): "
+        f"loan of {format_vnd(loan_amount)}, {detail}."
     )
 
 
