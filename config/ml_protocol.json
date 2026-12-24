@@ -1,0 +1,12 @@
+{
+  "protocol_version": "m5-v1",
+  "dataset_version": "dq-release-2026-12-03-v1",
+  "dataset_sha256": "68aa055b325e06dbd627aaaa0f92174baec8dcdb070a762110be8f00622833fc",
+  "schema_version": "dq-integration-v2",
+  "grouping_version": "housing-connected-v1",
+  "seed": 4142,
+  "test_size": 0.2,
+  "cv_folds": 5,
+  "primary_metric": "mae_vnd",
+  "low_support_threshold": 30
+}

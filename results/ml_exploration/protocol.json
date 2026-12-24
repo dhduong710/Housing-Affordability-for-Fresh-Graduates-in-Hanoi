@@ -1,0 +1,138 @@
+{
+  "scope": "exploratory development only; test excluded",
+  "dataset_sha": "68aa055b325e06dbd627aaaa0f92174baec8dcdb070a762110be8f00622833fc",
+  "split_sha": "846edff256095386c81a8dc7a426274ad5ad95ba5fee47abe7b8a35170feebc7",
+  "reference_sha": "0816e87c44ff3f303054048abda66c626afa779b859d10a0fddaa9859e7f1a5e",
+  "code_sha": "8515474a3dcfdf9f33990c2c0a729799133c8a18d9ad81004c7823b5242502c7",
+  "seed": 4142,
+  "specs": [
+    [
+      "ward_median",
+      "median",
+      "unit",
+      false,
+      {}
+    ],
+    [
+      "rf_area_location",
+      "rf",
+      "log",
+      false,
+      {
+        "rooms": false
+      }
+    ],
+    [
+      "rf_unit",
+      "rf",
+      "log_unit",
+      false,
+      {}
+    ],
+    [
+      "extra_trees_unit",
+      "extra",
+      "log_unit",
+      false,
+      {}
+    ],
+    [
+      "cat_log",
+      "cat",
+      "log",
+      false,
+      {
+        "depth": 6,
+        "iterations": 500
+      }
+    ],
+    [
+      "cat_unit",
+      "cat",
+      "log_unit",
+      false,
+      {
+        "depth": 6,
+        "iterations": 500
+      }
+    ],
+    [
+      "cat_unit_deep",
+      "cat",
+      "log_unit",
+      false,
+      {
+        "depth": 8,
+        "iterations": 500
+      }
+    ],
+    [
+      "cat_unit_affordable",
+      "cat",
+      "log_unit",
+      true,
+      {
+        "depth": 6,
+        "iterations": 500
+      }
+    ],
+    [
+      "lgb_log",
+      "lgb",
+      "log",
+      false,
+      {
+        "num_leaves": 31,
+        "objective": "regression"
+      }
+    ],
+    [
+      "lgb_unit",
+      "lgb",
+      "log_unit",
+      false,
+      {
+        "num_leaves": 31,
+        "objective": "regression"
+      }
+    ],
+    [
+      "lgb_mae",
+      "lgb",
+      "raw",
+      false,
+      {
+        "num_leaves": 31,
+        "objective": "regression_l1"
+      }
+    ],
+    [
+      "lgb_unit_mae",
+      "lgb",
+      "log_unit",
+      false,
+      {
+        "num_leaves": 31,
+        "objective": "regression_l1"
+      }
+    ],
+    [
+      "lgb_unit_affordable",
+      "lgb",
+      "log_unit",
+      true,
+      {
+        "num_leaves": 31,
+        "objective": "regression_l1"
+      }
+    ]
+  ],
+  "environment": {
+    "python": "3.12.4",
+    "sklearn": "1.8.0",
+    "catboost": "1.2.8",
+    "lightgbm": "4.6.0",
+    "numpy": "2.3.5",
+    "pandas": "2.2.3"
+  }
+}

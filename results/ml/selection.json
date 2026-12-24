@@ -1,0 +1,115 @@
+{
+  "ablation_diagnostic_only": true,
+  "ablation_reference": {
+    "candidate_id": "c22",
+    "family": "forest",
+    "features": "full",
+    "params": {
+      "max_depth": null,
+      "max_features": 0.7,
+      "min_samples_leaf": 3,
+      "n_estimators": 100
+    },
+    "target": "log"
+  },
+  "cv_candidates_sha256": "e2e3612645c87d8c7e82c2e2176895312c1fac090142f6e89663a0894b16351d",
+  "cv_folds_sha256": "5182f35760c4262e66058e309795e3715c0bcfd8483ea1438ff109604ccfc93b",
+  "family_representatives": [
+    {
+      "candidate_id": "c00",
+      "family": "global_median",
+      "features": "full",
+      "params": {},
+      "target": "raw"
+    },
+    {
+      "candidate_id": "c01",
+      "family": "district_unit_median",
+      "features": "full",
+      "params": {},
+      "target": "raw"
+    },
+    {
+      "candidate_id": "c02",
+      "family": "linear",
+      "features": "full",
+      "params": {},
+      "target": "raw"
+    },
+    {
+      "candidate_id": "c06",
+      "family": "ridge",
+      "features": "full",
+      "params": {
+        "alpha": 10
+      },
+      "target": "raw"
+    },
+    {
+      "candidate_id": "c17",
+      "family": "tree",
+      "features": "full",
+      "params": {
+        "max_depth": null,
+        "min_samples_leaf": 10
+      },
+      "target": "log"
+    },
+    {
+      "candidate_id": "c22",
+      "family": "forest",
+      "features": "full",
+      "params": {
+        "max_depth": null,
+        "max_features": 0.7,
+        "min_samples_leaf": 3,
+        "n_estimators": 100
+      },
+      "target": "log"
+    }
+  ],
+  "fingerprint": {
+    "code_sha256": {
+      "__init__.py": "c25f0b4c1bcbd5c63e8b6e1013ce57f287cde3ea486931123865730864f88849",
+      "core.py": "22ef2efec20fe81c9cb6e5c49a63370dbce5bae679fc1663ed770dcfc77a00f9",
+      "evaluate_model.py": "bc4d2564e926f80fedebe0e4f10c0e07c49ec51ce0c746b858c5189cbe0c7316",
+      "predict.py": "5abc6ce13ffbeef51dc3543f55f3655d485986609fc219f8d1472ded1ea3f3fc",
+      "prepare.py": "f3e2eb884513ce41f8ad00cc77ac753ec2439f1490c3f37c295a0882ae86bf84",
+      "train_model.py": "4a39566f4d9394a8b4192c6e6b83c082cf136037aa6bf99fa240159265122698"
+    },
+    "dataset_sha256": "68aa055b325e06dbd627aaaa0f92174baec8dcdb070a762110be8f00622833fc",
+    "environment": {
+      "joblib": "1.5.3",
+      "numpy": "2.3.5",
+      "pandas": "2.2.3",
+      "python": "3.12.4",
+      "scipy": "1.17.0",
+      "sklearn": "1.8.0"
+    },
+    "manifest_sha256": "57168176198039606f319830d3afcfeb39fba020d56337f214db9f77ec3ec337",
+    "protocol_sha256": "0c5ee200f32f22c66d05ec4a8ffc4a696dce059c8f97c5ba0d3615234fdaf604",
+    "split_sha256": "846edff256095386c81a8dc7a426274ad5ad95ba5fee47abe7b8a35170feebc7"
+  },
+  "primary_metric": "pooled OOF MAE in VND",
+  "tie_break": "candidate_id ascending",
+  "winner": {
+    "candidate_id": "c22",
+    "family": "forest",
+    "features": "full",
+    "params": {
+      "max_depth": null,
+      "max_features": 0.7,
+      "min_samples_leaf": 3,
+      "n_estimators": 100
+    },
+    "target": "log"
+  },
+  "winner_oof_metrics": {
+    "bias_vnd": -306292132.1819532,
+    "mae_vnd": 1437008398.284133,
+    "mape_pct": 16.12903915124474,
+    "median_ae_vnd": 692296612.7399666,
+    "r2": 0.7792864210403816,
+    "rmse_vnd": 3394971704.881807
+  }
+}

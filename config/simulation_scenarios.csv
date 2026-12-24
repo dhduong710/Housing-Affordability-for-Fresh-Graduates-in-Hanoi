@@ -1,0 +1,31 @@
+scenario_id,parameter,value,unit,observed/assumed,source/date,notes
+conservative,annual_salary_growth,3,%/year,assumed,"Navigos qua VnEconomy, 27/01/2026, https://vneconomy.vn/nam-2025-thu-nhap-cua-nguoi-lao-dong-viet-nam-tang-duoi-10.htm","Năm 2025: 26,57% không tăng lương, 24,64% tăng dưới 5%; giả định tăng thấp"
+conservative,annual_house_price_growth,10,%/year,assumed,"Biggee qua VnEconomy, 13/09/2025, https://vneconomy.vn/khong-tang-truong-nong-nhung-gia-can-ho-van-di-len-o-hang-loat-dia-phuong.htm","Hà Nội tăng 11,6% trong 9 tháng 2025; giả định giá tiếp tục tăng gần mức đó"
+conservative,annual_savings_rate,5.4,%/year,observed,"Vietbao, 17/11/2026, https://vietbao.vn/lai-suat-ngan-hang-ngay-1711-ky-han-1-nam-huong-muc-lai-quanh-7-616112.html","Vietcombank, gửi online kỳ hạn 12 tháng, tháng 11/2026"
+conservative,down_payment_ratio,40,%,assumed,"reports/mortgage_products.docx (M2), truy cập 01/12/2026","Ví dụ trong file: ngân hàng định giá thấp hơn giá mua nên trả trước khoảng 41,7%"
+conservative,loan_term_months,300,months,assumed,"reports/mortgage_products.docx (M2), truy cập 01/12/2026",HSBC cho vay tối đa 25 năm; các gói thương mại khác trong file tối đa 35-50 năm
+conservative,promo_rate,9.0,%/year,observed,"reports/mortgage_products.docx (M2), truy cập 01/12/2026","Vietcombank Nhà Mới An Cư và BIDV Ngôi nhà đầu tiên: từ 9,0%/năm trong 12 tháng đầu"
+conservative,promo_months,12,months,observed,"reports/mortgage_products.docx (M2), truy cập 01/12/2026",Như dòng promo_rate
+conservative,post_promo_rate,11.5,%/year,assumed,"reports/mortgage_products.docx (M2), truy cập 01/12/2026",Vietcombank và BIDV chưa công bố lãi sau ưu đãi; dùng lãi tham chiếu HSBC kỳ điều chỉnh 6 tháng
+conservative,max_dti,36,%,assumed,"VPBank, https://www.vpbank.com.vn/bi-kip-va-chia-se/retail-story-and-tips/others/dti-trong-ngan-hang-la-gi",DTI dưới 36% là năng lực tài chính tốt
+conservative,transaction_fee_ratio,0.5,%,observed,"Nghị định 10/2022/NĐ-CP, Điều 8 khoản 1, https://vcci.com.vn/legal-document/nghi-dinh-102022nd-cp-quy-dinh-ve-le-phi-truoc-ba","Lệ phí trước bạ nhà đất 0,5%, tính trên giá nhà lúc bắt đầu; chưa gồm các chi phí khác"
+base,annual_salary_growth,7,%/year,assumed,"Robert Walters 2027 qua VIR, 26/11/2026, https://vir.com.vn/survey-points-to-rising-salaries-and-hiring-in-vietnam-166080.html",Mức điều chỉnh lương chung dự kiến 5-10% năm 2027; lấy khoảng giữa
+base,annual_house_price_growth,5,%/year,assumed,"Báo Đầu tư, 06/01/2026, https://baodautu.vn/chung-cu-ha-noi-2026-moi-anh-mat-do-don-vao-lai-suat-va-nguon-cung-d480674.html","Triển vọng 2026 trái chiều (đi ngang hoặc tăng ổn định), không có số dự báo; giả định"
+base,annual_savings_rate,6.5,%/year,assumed,"Vietbao, 17/11/2026, https://vietbao.vn/lai-suat-ngan-hang-ngay-1711-ky-han-1-nam-huong-muc-lai-quanh-7-616112.html","Gửi online kỳ hạn 12 tháng 6,1-7%/năm ở nhiều ngân hàng; lấy khoảng giữa"
+base,down_payment_ratio,30,%,assumed,"reports/mortgage_products.docx (M2), truy cập 01/12/2026",HSBC tài trợ tới 70% giá trị định giá; giả định giá định giá bằng giá mua
+base,loan_term_months,300,months,assumed,"reports/mortgage_products.docx (M2), truy cập 01/12/2026",HSBC cho vay tối đa 25 năm; các gói thương mại khác trong file tối đa 35-50 năm
+base,promo_rate,6.5,%/year,observed,"reports/mortgage_products.docx (M2), truy cập 01/12/2026","HSBC: 6,50%/năm trong 12 tháng đầu"
+base,promo_months,12,months,observed,"reports/mortgage_products.docx (M2), truy cập 01/12/2026",Như dòng promo_rate
+base,post_promo_rate,10.75,%/year,assumed,"reports/mortgage_products.docx (M2), truy cập 01/12/2026","Lãi tham chiếu HSBC kỳ điều chỉnh 1 tháng; chưa rõ đã gồm biên độ 0,75 điểm hay chưa"
+base,max_dti,43,%,assumed,"VPBank, https://www.vpbank.com.vn/bi-kip-va-chia-se/retail-story-and-tips/others/dti-trong-ngan-hang-la-gi",DTI trên 43% phải bổ sung hồ sơ
+base,transaction_fee_ratio,0.5,%,observed,"Nghị định 10/2022/NĐ-CP, Điều 8 khoản 1, https://vcci.com.vn/legal-document/nghi-dinh-102022nd-cp-quy-dinh-ve-le-phi-truoc-ba","Lệ phí trước bạ nhà đất 0,5%, tính trên giá nhà lúc bắt đầu; chưa gồm các chi phí khác"
+optimistic,annual_salary_growth,10,%/year,assumed,"Robert Walters 2027 qua VIR, 26/11/2026, https://vir.com.vn/survey-points-to-rising-salaries-and-hiring-in-vietnam-166080.html",Mức cao của khoảng 5-10% dự kiến năm 2027
+optimistic,annual_house_price_growth,2,%/year,assumed,"Báo Đầu tư, 06/01/2026, https://baodautu.vn/chung-cu-ha-noi-2026-moi-anh-mat-do-don-vao-lai-suat-va-nguon-cung-d480674.html",Tác giả nhận định giá có thể đi ngang hoặc điều chỉnh cục bộ; giả định tăng chậm
+optimistic,annual_savings_rate,7.0,%/year,observed,"Vietbao, 17/11/2026, https://vietbao.vn/lai-suat-ngan-hang-ngay-1711-ky-han-1-nam-huong-muc-lai-quanh-7-616112.html","MBV, PGBank, VIB: gửi online kỳ hạn 12 tháng 7%/năm, tháng 11/2026"
+optimistic,down_payment_ratio,20,%,assumed,"reports/mortgage_products.docx (M2), truy cập 01/12/2026","Shinhan, Techcombank, MB, VietinBank tài trợ tới 80%; giả định giá định giá bằng giá mua"
+optimistic,loan_term_months,300,months,assumed,"reports/mortgage_products.docx (M2), truy cập 01/12/2026",HSBC cho vay tối đa 25 năm; các gói thương mại khác trong file tối đa 35-50 năm
+optimistic,promo_rate,6.5,%/year,observed,"reports/mortgage_products.docx (M2), truy cập 01/12/2026","HSBC: 6,50%/năm trong 12 tháng đầu"
+optimistic,promo_months,12,months,observed,"reports/mortgage_products.docx (M2), truy cập 01/12/2026",Như dòng promo_rate
+optimistic,post_promo_rate,9.0,%/year,assumed,"reports/mortgage_products.docx (M2), truy cập 01/12/2026",Giả định lãi sau ưu đãi giảm về mức ưu đãi hiện nay của Vietcombank và BIDV
+optimistic,max_dti,50,%,assumed,"Tiền Phong, 04/10/2026, https://tienphong.vn/vay-mua-nha-bao-nhieu-la-an-toan-khi-lai-suat-tang-post1882090.tpo",Chuyên gia khuyên trả nợ tối đa 50% thu nhập
+optimistic,transaction_fee_ratio,0.5,%,observed,"Nghị định 10/2022/NĐ-CP, Điều 8 khoản 1, https://vcci.com.vn/legal-document/nghi-dinh-102022nd-cp-quy-dinh-ve-le-phi-truoc-ba","Lệ phí trước bạ nhà đất 0,5%, tính trên giá nhà lúc bắt đầu; chưa gồm các chi phí khác"

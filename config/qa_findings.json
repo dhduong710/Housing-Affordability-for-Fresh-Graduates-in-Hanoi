@@ -1,0 +1,57 @@
+{
+  "version": "h1-provisional-v1",
+  "snapshot_sha256": {
+    "housing/housing_listings_raw.csv": "978a53b42ac52dbb244ecbab60ba0f1124399cf11212c9f4d0b818ceeef23826",
+    "housing/housing_details_sample.csv": "a096d124efe6a670c41cc40a1642317430dc6643b94f1089ea6ac1cc8ed5f6e3",
+    "jobs/jobs_topcv.csv": "527f65a4186d30444445c9886903260fef57248a45c4b12d5181c082523171ce"
+  },
+  "sources": [
+    {
+      "id": "H1",
+      "title": "H1. Báo cáo kiểm chứng tin rao căn hộ — đợt đối chiếu 01/12/2026",
+      "document_name": "H1_Bao_cao_kiem_chung_tin_rao_can_ho.pdf",
+      "sha256": "30219f47f2f8891714ef7b5c7be56e3374dfc837e962dac7e6314e2835809fef"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "H1-46502081-sale-total",
+      "dataset": "housing",
+      "source_id": "46502081",
+      "evidence_source": "H1",
+      "locator": "Trang 3, Các kết luận khác",
+      "observed_on": "2026-12-01",
+      "snapshot_relation": "later_observation",
+      "review_status": "provisional",
+      "action": "hold",
+      "reason": "qa_sale_price_unconfirmed",
+      "notes": "H1 ghi chưa xác nhận 5,7 tỷ là giá của một căn 80 m². Giữ review thay vì tự loại vĩnh viễn hoặc sửa giá; kết luận tổng thể của H1 còn provisional."
+    },
+    {
+      "finding_id": "H1-46504576-temporal-change",
+      "dataset": "housing",
+      "source_id": "46504576",
+      "evidence_source": "H1",
+      "locator": "Trang 2, Nhóm 1",
+      "observed_on": "2026-12-01",
+      "snapshot_relation": "later_observation",
+      "review_status": "provisional",
+      "action": "annotate",
+      "reason": "qa_temporal_update_observed",
+      "notes": "H1 báo quan sát tháng 12 có cặp giá–diện tích khác bản tháng 11. Chỉ ghi chú thời gian; không đưa 70 tỷ / 400 m² vào snapshot cũ. Mâu thuẫn card/detail vẫn được kiểm tra theo rule."
+    },
+    {
+      "finding_id": "H1-46475433-later-conflict",
+      "dataset": "housing",
+      "source_id": "46475433",
+      "evidence_source": "H1",
+      "locator": "Trang 2, Nhóm 1",
+      "observed_on": "2026-12-01",
+      "snapshot_relation": "later_observation",
+      "review_status": "provisional",
+      "action": "annotate",
+      "reason": "qa_later_source_conflict",
+      "notes": "H1 ghi thẻ 5 tỷ / 68 m² và mô tả 5,2 tỷ / 69,8 m² tại ngày đối chiếu tháng 12. Không ghi đè giá/diện tích tháng 11; giữ nguyên kiểm tra mâu thuẫn hiện có."
+    }
+  ]
+}
