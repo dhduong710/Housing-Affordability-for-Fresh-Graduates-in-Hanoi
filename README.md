@@ -174,7 +174,7 @@ python -m streamlit run app.py
 ```
 
 App mở ở http://localhost:8501, có 3 tab: lập kế hoạch mua nhà, khám phá dữ liệu (hình EDA của M4)
-và mô hình & đánh giá (số liệu M5 đọc từ file). Ảnh chụp:
+và mô hình & đánh giá (số liệu M5 đọc từ file). Ảnh chụp giao diện cũ để đối chiếu:
 [trang mặc định](results/m6/m6_app_overview.png),
 [giá nhập tay](results/m6/m6_app_manual_price.png),
 [so sánh khu vực](results/m6/m6_app_districts.png),
@@ -196,7 +196,7 @@ Trên WSL/Linux (đã `source .venv/bin/activate`), chạy cùng lúc 4 file M6 
 python -m unittest tests.test_simulation tests.test_mortgage tests.test_scenarios tests.test_dashboard tests.test_ml_v2 -v
 ```
 
-Kết quả mong đợi: 126 test OK. Lệnh `unittest discover -s tests` không có `-p` sẽ chạy cả test thu
+Kết quả mong đợi: 127 test OK. Lệnh `unittest discover -s tests` không có `-p` sẽ chạy cả test thu
 thập dữ liệu của các thành viên khác (cần thêm Playwright/trình duyệt); test nào bị skip thì
 unittest ghi rõ lý do, không tính là đã chạy.
 

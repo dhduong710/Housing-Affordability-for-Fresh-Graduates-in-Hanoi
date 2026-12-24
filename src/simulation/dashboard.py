@@ -22,7 +22,7 @@ CASH_FIRST_TEXT = "Cash purchase first"
 
 # Display labels are separate from the simulator's identifiers and source data.
 SCENARIO_LABELS = {"conservative": "Conservative", "base": "Base", "optimistic": "Optimistic"}
-SCENARIO_COLORS = {"conservative": "#a35488", "base": "#7b4ce7", "optimistic": "#167d8d"}
+SCENARIO_COLORS = {"conservative": "#99600e", "base": "#ab172e", "optimistic": "#08776e"}
 
 PARAMETER_LABELS = {
     "annual_salary_growth": "Annual salary growth",
@@ -233,12 +233,13 @@ def _display_value(name: str, value) -> str:
     return text.rstrip("0").rstrip(".") + "%"
 
 
-def assumptions_frame(scenarios: dict, changed=()) -> pd.DataFrame:
+def assumptions_frame(scenarios: dict, changed=(), rate_shift=0.0) -> pd.DataFrame:
     """Every scenario value with its observed/assumed label, source and notes.
 
     changed: base-scenario parameter names the user typed in the app (see
     with_base_inputs); they are labelled "Your input" instead of the config source.
     """
+    scenarios = shift_post_promo_rate(scenarios, rate_shift)
     rows = []
     for sid in SCENARIO_IDS:
         scenario = scenarios[sid]
@@ -249,6 +250,9 @@ def assumptions_frame(scenarios: dict, changed=()) -> pd.DataFrame:
             else:
                 kind = "Observed" if source.get("observed/assumed") == "observed" else "Assumed"
                 origin, notes = source.get("source/date", ""), source.get("notes", "")
+            if rate_shift and name == "post_promo_rate":
+                kind = "Stress test"
+                notes = f"Includes +{rate_shift:g} percentage points. {notes}"
             rows.append(
                 {
                     "Scenario": SCENARIO_LABELS[sid],

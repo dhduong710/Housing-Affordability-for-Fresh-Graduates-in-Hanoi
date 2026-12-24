@@ -11,7 +11,7 @@ This report addresses RQ1 (advertised apartment prices) and RQ2 (advertised entr
 | Analysis sample | Records | Source / collection window (UTC) |
 | --- | ---: | --- |
 | Raw housing listings | 15,723 | Batdongsan.com.vn |
-| Accepted housing listings | 11,424 (72.7% of raw) | Batdongsan.com.vn, 4 Nov 2026 |
+| Accepted housing listings | 11,051 (70.3% of raw) | Batdongsan.com.vn, 4 Nov 2026 |
 | Raw job postings | 17,131 | TopCV |
 | Salary clean (all experience levels) | 5,873 | TopCV, 3–11 Nov 2026 |
 | Raw Hanoi + 0–12 months experience intersection | 4,348 | TopCV |
@@ -27,23 +27,23 @@ Statistics are descriptive: counts, median, quartiles (Q1/Q3), mean, sample skew
 
 ### 2.1. Housing prices have a long upper tail
 
-The median advertised price is **6.40 billion VND** (Q1–Q3: 4.50–9.00 billion), versus a mean of 8.07 billion. Median unit price is **75.62 million VND/m²** (Q1–Q3: 63.15–93.67 million). Total-price skewness is 5.46 and 828 of 11,424 listings (7.25%) are flagged by the 1.5 × IQR rule. Log-price skewness is 0.71, supporting an experimental log-target comparison. High prices can describe genuine premium listings; the upper tail is not proof of error. Retain it for descriptive analysis and check model performance on the original VND scale.
+The median advertised price is **6.40 billion VND** (Q1–Q3: 4.50–9.00 billion), versus a mean of 8.07 billion. Median unit price is **75.71 million VND/m²** (Q1–Q3: 63.33–93.75 million). Total-price skewness is 5.46 and 801 of 11,051 listings (7.25%) are flagged by the 1.5 × IQR rule. Log-price skewness is 0.71, supporting an experimental log-target comparison. High prices can describe genuine premium listings; the upper tail is not proof of error. Retain it for descriptive analysis and check model performance on the original VND scale.
 
 ![H01. Advertised price and unit-price distributions](../results/figures/housing_price_distribution.png)
 
-*Figure H01. Full-range price histograms, including a logarithmic price axis. Source: Batdongsan.com.vn, accepted housing snapshot, n = 11,424.*
+*Figure H01. Full-range price histograms, including a logarithmic price axis. Source: Batdongsan.com.vn, accepted housing snapshot, n = 11,051.*
 
 ### 2.2. Location matters, but district coverage is uneven
 
-Among district labels with at least 30 listings, median unit prices range from **43.62 million VND/m² in Đan Phượng** (n = 82; rounded from 43.615) to **144.66 million in Ba Đình** (n = 214). The three largest samples — Nam Từ Liêm (1,902), Hoàng Mai (1,445) and Hà Đông (1,212) — account for 4,559 listings (39.91%). Four district labels have fewer than 30 listings (13 rows combined), while Hoàn Kiếm has only 30 and unusually wide price dispersion (IQR/median = 8.97). These are observed differences, not controlled location premiums. Listing mix and unequal coverage can affect the comparisons.
+Among districts with at least 30 listings, median unit prices range from **43.94 million VND/m² in Đan Phượng** (n = 73) to **144.66 million in Ba Đình** (n = 210). Nam Từ Liêm (1,865), Hoàng Mai (1,384) and Cầu Giấy (1,184) account for 4,433 listings (40.11%). Five districts contribute fewer than 30 listings each (31 combined). Hoàn Kiếm has 32 listings and unusually wide dispersion (IQR/median = 4.23). Apartment mix can explain part of the district differences.
 
 ![H02. District medians and IQRs](../results/figures/housing_district_prices.png)
 
-*Figure H02. District price and unit-price medians with Q1–Q3 intervals; 18 district labels, n = 11,411. Source: Batdongsan.com.vn. Intervals are descriptive, not confidence intervals.*
+*Figure H02. District price and unit-price medians with Q1–Q3 intervals; 17 district labels, n = 11,020. Source: Batdongsan.com.vn. Intervals are descriptive, not confidence intervals.*
 
 ### 2.3. Larger apartments and higher room counts tend to cost more
 
-Spearman correlation between area and total price is **0.832** (n = 11,424). Median price is 3.20 billion VND for one bedroom (n = 644), 5.00 billion for two (n = 5,014) and 8.20 billion for three (n = 4,269). For one, two and three bathrooms, corresponding medians are 3.50, 6.60 and 13.80 billion VND (n = 1,416; 8,001; 623). Area and bedroom count also correlate strongly (ρ = 0.826, n = 10,607). Room counts may add information but share information with area; the associations do not establish independent causal effects. Validate incremental predictive utility on training/validation data.
+Spearman correlation between area and total price is **0.833** (n = 11,051). Median prices for one, two and three bedrooms are 3.20, 5.00 and 8.20 billion VND respectively (635, 4,852 and 4,162 listings). Area and bedroom count are closely related (ρ = 0.826, n = 10,296). Check how much rooms add to an area and location baseline on the development folds.
 
 ![H03. Area, bedrooms and bathrooms](../results/figures/housing_area_rooms.png)
 
@@ -51,19 +51,19 @@ Spearman correlation between area and total price is **0.832** (n = 11,424). Med
 
 ### 2.4. Lower-price listings are a small part of the sample
 
-Only **701 listings (6.14%)** are below 3 billion VND. The 3–under 5 billion band contains 2,932 listings (25.67%); the 5–under 10 billion band contains 5,533 (48.43%); and 10+ billion contains 2,258 (19.77%). The sample is concentrated above 5 billion and should not be treated as an inventory of all low-cost homes. Member 5 should report errors separately for lower-price listings, since their representation is limited and they are relevant to the affordability question.
+Only **673 listings (6.09%)** fall below 3 billion VND. A further 2,844 (25.74%) are in the 3–under 5 billion band, 5,347 (48.38%) in the 5–under 10 billion band and 2,187 (19.79%) at or above 10 billion. Report model errors separately for lower-priced listings given their small share and relevance to graduates.
 
 ![H04. Price segment composition](../results/figures/housing_price_segments.png)
 
-*Figure H04. Share of accepted listings by fixed price band. Source: Batdongsan.com.vn, n = 11,424.*
+*Figure H04. Share of accepted listings by fixed price band. Source: Batdongsan.com.vn, n = 11,051.*
 
 ### 2.5. Core housing attributes are substantially more complete than optional fields
 
-Area and normalized district/ward have no missing values. Bedrooms and bathrooms are missing in **7.15% (817 rows)** and **10.36% (1,184 rows)** respectively. Project name is missing in 99.84%, furniture in 99.87%, and floor in 100%. This supports an area/location/room-count baseline rather than relying on detail-only fields. Missingness reflects collection coverage, not the absence of these apartment attributes. Sparse projects and missing room counts should be considered when examining model errors.
+Area and normalized district/ward have no missing values. Bedrooms and bathrooms are missing in **6.83% (755 rows)** and **10.05% (1,111 rows)** respectively. Project name is missing in 99.83%, furniture in 99.86%, and floor in 100%. This supports an area/location/room-count baseline rather than relying on detail-only fields. Missingness reflects collection coverage, not the absence of these apartment attributes. Sparse projects and missing room counts should be considered when examining model errors.
 
 ![H05. Completeness and feature correlations](../results/figures/housing_feature_analysis.png)
 
-*Figure H05. Missingness for candidate features and pairwise Spearman correlations of numeric fields. Source: Batdongsan.com.vn; pair counts are shown in the housing notebook.*
+*Figure H05. Missingness for candidate features and pairwise Spearman correlations of numeric fields. Source: Batdongsan.com.vn; pair counts are shown in the housing notebook.**
 
 ### 2.6. Salary disclosure is incomplete even within the entry-level scope
 
@@ -96,10 +96,10 @@ Median midpoints are **17.50 million VND/month** for sales/customer service (n =
 | `area_m2` | 100% | Core numerical input; evaluate raw area and a log-area transformation. |
 | `district_normalized` | 100% | Core categorical input; use source labels and handle unseen categories. |
 | `ward_normalized` | 100% | Candidate for added geographic detail; compare with district-only baseline; consider district–ward interaction. |
-| `bedrooms` | 92.85% | Candidate numerical/count feature; missingness indicator or training-fitted imputation. |
-| `bathrooms` | 89.64% | Candidate numerical/count feature; same missingness treatment. |
+| `bedrooms` | 93.17% | Candidate numerical/count feature; missingness indicator or training-fitted imputation. |
+| `bathrooms` | 89.95% | Candidate numerical/count feature; same missingness treatment. |
 | `area_m2 / bedrooms` | When both are known and bedrooms > 0 | Optional derived feature from inference-available fields only. |
-| `project_name`, `furniture_text`, `floor_text` | 0.16%, 0.13%, 0% | Defer in this snapshot; reconsider if collection coverage improves. |
+| `project_name`, `furniture_text`, `floor_text` | 0.17%, 0.14%, 0% | Defer in this snapshot; reconsider if collection coverage improves. |
 
 Target: `price_vnd`. Exclude `price_per_m2_million`, `price_per_m2_text`, `price_text`, `price_vnd_raw`, `detail_price_text`, derived price bands, price-bearing titles/descriptions and target-dependent QA flags from model inputs. Use IDs, URLs and `duplicate_group_id` only for provenance/split control, not prediction. If implementing an area × district-median unit-price baseline, estimate medians solely on training folds; never calculate the unit price of an inference row from its true target.
 
@@ -110,7 +110,7 @@ Modeling priorities: compare area/location against the addition of room features
 | Dimension | Observed limitation | Implication |
 | --- | --- | --- |
 | Housing sources/time | One portal; one collection day; 22 source district labels | No cross-portal or longitudinal inference; geographic coverage is unequal. |
-| Housing selection | 2,316 review + 1,983 excluded rows (Member 3); 614 unit-price and 537 area IQR flags among accepted rows | Results are conditional on the accepted sample; potential residual errors remain. |
+| Housing selection | 2,689 review + 1,983 excluded rows (Member 3); 596 unit-price and 511 area IQR flags among accepted rows | Results are conditional on the accepted sample; potential residual errors remain. |
 | Physical property identity | Listing IDs and suspected groups are not verified apartment IDs | Counts represent postings, not necessarily unique dwellings. |
 | Salary scope | 579 multi-location rows; 185 review-flagged rows; 101 seniority-title conflict flags within 3,493 labelled rows | The 0–12-month intersection is an eligibility proxy, not verified graduate employment. |
 | Salary identity | 42 repeated suspected-group IDs beyond first among eligible labelled rows | Counts may include repeated vacancies; no silent deduplication. |
@@ -125,7 +125,7 @@ Run `notebooks/housing_eda.ipynb` and `notebooks/salary_eda.ipynb` from a fresh 
 Input SHA-256 (as analyzed):
 
 ```text
-data/processed/housing_clean.csv  7c7efd8cc911b1b26d8f078ccd0fdb91ab001cc235faf0c1fa9e9b40876a0269
+data/processed/housing_clean.csv  68aa055b325e06dbd627aaaa0f92174baec8dcdb070a762110be8f00622833fc
 data/processed/salary_clean.csv   4d2e82822466b1c5ca080100918649ee86fe213b863527729a50e61ced938a1d
 data/raw/jobs/jobs_topcv.csv       527f65a4186d30444445c9886903260fef57248a45c4b12d5181c082523171ce
 ```
