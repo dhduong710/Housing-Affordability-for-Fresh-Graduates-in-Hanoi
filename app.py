@@ -4,15 +4,12 @@ Run from the repository root (PowerShell):
     $env:PYTHONUTF8=1
     .\\.venv\\Scripts\\python.exe -m streamlit run app.py
 
-Property website layout inspired by Zoopla: native sidebar inputs, photography,
-plain results and local pastel illustrations. Calculations stay in src/simulation.
+HUST course dashboard. Calculations stay in src/simulation.
 """
 
-import base64
 import html
 import json
 from decimal import Decimal
-from pathlib import Path
 
 import altair as alt
 import pandas as pd
@@ -64,95 +61,58 @@ from src.simulation.scenarios import (
 st.set_page_config(page_title="Hanoi housing | Home affordability", page_icon=":material/apartment:", layout="wide")
 
 
-@st.cache_data
-def asset_uri(name):
-    """Cache local images; works with both deployment entry points."""
-    path = Path(__file__).resolve().parent / "assets" / name
-    mime = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp"}[path.suffix]
-    return f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode("ascii")
-
-
-st.html(
-    """<style>
-:root { --housing-photo:url("__HERO__"); --housing-illustrations:url("__GUIDES__");
-  --housing-milestones:url("__MILESTONES__"); }
-[data-testid="stMainBlockContainer"] { max-width:1180px; padding-top:4.5rem; }
-[data-testid="stMetricValue"] { font-variant-numeric:tabular-nums; font-weight:600; }
-[data-testid="stMetricLabel"] p { color:#68616f; }
-[data-testid="stTabs"] [data-baseweb="tab-list"] { gap:1.5rem; }
-[data-testid="stTabs"] [data-baseweb="tab"] { padding-inline:0; }
-.site-header { position:static; display:flex; justify-content:space-between; align-items:center;
-  gap:1rem; padding:0 0 0.75rem; }
-.site-brand { color:#6840c6; font-size:1.55rem; font-weight:600; letter-spacing:-0.03em; }
-.site-course { color:#68616f; font-size:0.75rem; }
-.breadcrumb { font-size:0.8rem; color:#68616f; margin:0.5rem 0 1rem; }
-.property-banner { height:clamp(170px,20vw,250px); background-image:var(--housing-photo);
-  background-size:cover; background-position:center; border-radius:14px; }
-[data-testid="stSidebar"] { border-right:1px solid #dedbe2;
-  background-image:linear-gradient(180deg,rgba(248,246,252,0.82),rgba(248,246,252,0.94)),
-    var(--housing-photo);
-  background-size:cover; background-position:64% center; }
-[data-testid="stSidebarContent"] { background:transparent; }
-[data-testid="stSidebar"] [data-testid="stExpander"] { background-color:rgba(255,255,255,0.82); }
-.photo-credit { color:#68616f; text-align:right; font-size:0.7rem; margin-top:0.35rem; }
-.estimate-overview { display:grid; grid-template-columns:1fr 1.25fr; gap:2rem;
-  padding:1.25rem 0; }
-.estimate-label { display:block; color:#68616f; font-size:0.85rem; margin-bottom:0.4rem; }
-.estimate-value { display:block; color:#322744; font-size:clamp(1.4rem,2.6vw,2.1rem);
-  font-weight:600; font-variant-numeric:tabular-nums; line-height:1.3; }
-.estimate-note { font-size:0.8rem; color:#68616f; margin-top:0.5rem; }
-.milestones { display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:1.25rem; padding:1.25rem 0; border-block:1px solid #dedbe2; margin-bottom:1rem; }
-.milestones > div + div { border-left:1px solid #dedbe2; padding-left:1.25rem; }
-.milestone-item { display:flex; align-items:center; gap:0.8rem; min-width:0; }
-.milestone-art { display:block; width:56px; height:56px; flex:0 0 56px;
-  border-radius:7px; background-image:var(--housing-milestones);
-  background-size:300% 100%; background-repeat:no-repeat; }
-.milestone-value { display:block; font-size:1.1rem; font-weight:600; }
-.guides { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.2rem;
-  margin:0.75rem 0 1.5rem; }
-.guide-picture { aspect-ratio:1.5; border-radius:7px; background-image:var(--housing-illustrations);
-  background-size:300% auto; background-repeat:no-repeat; }
-.guide-picture.prices, .milestone-art.prices { background-position:0% 55%; background-color:#d5efcf; }
-.guide-picture.savings, .milestone-art.savings { background-position:50% 55%; background-color:#edcbed; }
-.guide-picture.buying, .milestone-art.buying { background-position:100% 55%; background-color:#dff3f4; }
-.guides h3 { font-size:1.05rem; font-weight:600; margin:0.85rem 0 0.35rem; padding:0; }
-.guides p { color:#68616f; font-size:0.85rem; line-height:1.55; margin:0 0 0.5rem; }
-.guides a { color:#6840c6; font-size:0.85rem; text-underline-offset:3px; }
-.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
-  gap:1rem 1.25rem; }
-.kpis .k { color:#68616f; font-size:0.8rem; }
-.kpis .v { color:#322744; font-size:1.05rem; font-weight:600; font-variant-numeric:tabular-nums; }
-.site-footer { margin-top:2rem; border-top:1px solid #dedbe2; padding:1rem 0;
-  font-size:0.75rem; color:#68616f; }
-@media (max-width:900px) {
-  [data-testid="stMainBlockContainer"] { padding:4.5rem 1rem 1rem; }
-  .property-banner { height:170px; }
-  .estimate-overview { grid-template-columns:1fr; gap:1rem; }
-  .milestones, .guides { grid-template-columns:1fr; }
-  .milestones > div + div { border-left:0; padding:0.75rem 0 0;
-    border-top:1px solid #dedbe2; }
-  .guide-picture { aspect-ratio:1.7; }
-  .site-header { align-items:flex-start; flex-direction:column; gap:0.25rem; }
+st.html("""
+<style>
+[data-testid="stMainBlockContainer"]{max-width:1240px;padding:3.75rem 3vw 2rem}
+[data-testid="stSidebar"]{border-right:1px solid #dddcd6}
+[data-testid="stSidebar"] h3{font-size:1.08rem;color:#92152a}
+[data-testid="stTabs"] [data-baseweb="tab-list"]{gap:1.4rem;overflow-x:auto}
+[data-testid="stTabs"] [data-baseweb="tab"] p{font-weight:600}
+.mast{display:flex;align-items:center;gap:16px;border-top:4px solid #ac1830;
+ padding:16px 0 10px;border-bottom:1px solid #dedbd6}
+.wordmark{font:bold 1.35rem Georgia,serif;background:#a9162d;color:white;padding:13px 10px}
+.mast strong,.estimate-value,.milestone-value{font-family:Georgia,'Times New Roman',serif}
+.mast strong{font-size:clamp(1.35rem,2.4vw,2rem);line-height:1.2;display:block}
+.mast small,.step{font-size:.7rem;letter-spacing:.1em;font-weight:700;color:#96172e}
+.estimate-overview,.milestones,.budget{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ font-variant-numeric:tabular-nums;gap:1rem}
+.estimate-overview{grid-template-columns:1fr 1.2fr;background:#192c43;color:white;
+ padding:1.4rem;border-radius:6px 6px 0 0;border-bottom:3px solid #bd9148}
+.estimate-overview>div+div{border-left:1px solid #54657a;padding-left:1.5rem}
+.estimate-label,.kpis .k,.budget span{display:block;font-size:.84rem;color:#515e6d}
+.estimate-overview .estimate-label{color:#e3eaf2}
+.estimate-value{display:block;font-size:clamp(1.55rem,2.4vw,2.15rem);line-height:1.22;margin:.35rem 0}
+.estimate-overview .estimate-note{font-size:.8rem;color:#d1dae4;margin:0}
+.milestones{padding:1.15rem;background:#faf8f4;border:1px solid #e0dcd5;border-top:none;border-radius:0 0 6px 6px}
+.milestone-value{font-size:1.22rem;font-weight:600;color:#192c43}
+.budget{padding:.7rem 1.15rem;border-bottom:1px solid #dedbd6}
+.budget b{display:block;font-size:.96rem}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:1rem}
+.kpis .v{font-size:1.04rem;font-weight:600}
+.site-footer{margin-top:2rem;border-top:1px solid #ddd;padding:1rem 0;font-size:.8rem;color:#545e6c}
+@media(max-width:760px){
+ [data-testid="stMainBlockContainer"]{padding:3.8rem 1rem 1rem}
+ .mast{gap:10px}.wordmark{font-size:1rem}
+ .estimate-overview,.milestones,.budget{grid-template-columns:1fr;gap:.8rem;padding:1rem}
+ .estimate-overview>div+div{border:0;border-top:1px solid #54657a;padding: .75rem 0 0}
+ .budget>div{display:flex;justify-content:space-between;flex-wrap:wrap}
+ [data-testid="stTabs"] [data-baseweb="tab-list"]{gap:.7rem}
 }
-</style>""".replace("__HERO__", asset_uri("property-hero.jpg"))
-    .replace("__GUIDES__", asset_uri("housing-guides.png"))
-    .replace("__MILESTONES__", asset_uri("purchase-milestones.webp"))
-)
+</style>""")
 
-TARGET_COLORS = {"Down payment target": "#a89eaf", "Cash purchase target": "#4e435d"}
+TARGET_COLORS = {"Down payment target": "#907036", "Cash purchase target": "#344965"}
 PAYMENT_COLORS = {
-    "DTI repayment ceiling": "#a89eaf", "Budget repayment ceiling": "#167d8d", "Payment if buying that month": "#a35488",
+    "DTI repayment ceiling": "#907036", "Budget repayment ceiling": "#08776e", "Payment if buying that month": "#99600e",
 }
 MILESTONE_COLORS = {
-    "Down payment ready": "#a89eaf", "Affordable mortgage": "#7b4ce7", "Cash purchase": "#167d8d",
+    "Down payment ready": "#907036", "Affordable mortgage": "#ab172e", "Cash purchase": "#08776e",
 }
 # Widget keys of the base-scenario inputs, cleared by the "Restore defaults" button.
 BASE_KEYS = (
     "salary_growth", "house_growth", "down_payment", "term_years",
     "promo_rate", "promo_months", "post_rate", "dti", "savings_rate", "fee_rate",
 )
-REPAYMENT_COLORS = {"Principal": "#7b4ce7", "Interest": "#167d8d"}
+REPAYMENT_COLORS = {"Principal": "#ab172e", "Interest": "#08776e"}
 PRICE_HELP = {
     "conservative": "Higher model sensitivity price, used for the conservative scenario.",
     "base": "Model-estimated price, used for the base scenario.",
@@ -290,7 +250,7 @@ def show_figures(figures):
 
 def render_data_tab():
     """Team plan U02: EDA of Member 4, shown as delivered (not recomputed)."""
-    st.subheader("Housing market")
+    st.subheader("Apartment prices and entry-level salaries")
     show_facts([
         ("Apartment listings collected", "15,723"),
         ("Apartment listings analysed", "11,051"),
@@ -344,18 +304,17 @@ def render_ml_tab():
 
 # ---------------------------------------------------------------- Header and navigation
 st.html(
-    '<header class="site-header"><div class="site-brand">Hanoi housing</div>'
-    '<div class="site-course">HUST · SOICT · IT4142E Data Science</div></header>'
+    '<header class="mast"><div class="wordmark">HUST</div>'
+    '<div><small>SOICT &nbsp; / &nbsp; IT4142E &nbsp; · &nbsp; DATA SCIENCE</small>'
+    '<strong>Hanoi Housing Affordability</strong></div>'
+    '</header>'
 )
 plan_tab, data_tab, ml_tab = st.tabs(["Affordability", "Housing market", "Price model"])
-with plan_tab:
-    st.html('<div class="breadcrumb" id="apartment">Hanoi housing / Affordability</div>')
-
 # ---------------------------------------------------------------- Apartment and finance inputs
 prediction = None
 manual_price = None
 with st.sidebar:
-    st.subheader("Apartment")
+    st.subheader("01   Apartment")
     price_mode = st.radio(
         "Apartment price", ["Predicted price", "Your price"], horizontal=True, key="price_mode",
         help="Estimate the asking price from location, area and room counts with the v2 model.",
@@ -422,7 +381,7 @@ with st.sidebar:
     # apartment inputs above stay outside the form so the ward list follows the district.
     finance = st.form("finance", border=False)
     with finance:
-        st.subheader("Finances")
+        st.subheader("02   Monthly budget")
         income = to_vnd(
             st.number_input("Monthly income (million VND)", min_value=0.0, value=25.0, step=0.5,
                             format="%.1f", key="income",
@@ -440,6 +399,9 @@ with st.sidebar:
             "trieu",
         )
 
+        st.caption("Use take-home income. The default is an illustrative household budget.")
+        st.form_submit_button("Check affordability", type="primary", key="calc", width="stretch")
+        st.subheader("03   Advanced settings")
         defaults = get_scenarios()["base"]["parameters"]
         with st.expander("Base scenario assumptions"):
             salary_growth = st.number_input(
@@ -526,16 +488,8 @@ with st.sidebar:
                 "trieu",
             )
             years = st.slider("Simulation horizon (years)", 5, 50, 30, key="years")
-        st.caption("Financial changes apply when you select Check affordability.")
-        st.form_submit_button("Check affordability", type="primary", key="calc", width="stretch")
-
-with plan_tab:
-    st.html(
-        '<div class="property-banner" role="img" '
-        'aria-label="Illustrative photograph of a modern residential building"></div>'
-        '<p class="photo-credit">Illustrative property photograph · Property Pulse</p>'
-    )
-    st.caption("Set your apartment and finances in the sidebar, then select Check affordability.")
+        st.caption("Both buttons apply all budget and advanced settings.")
+        st.form_submit_button("Apply all settings", type="secondary", key="apply_advanced", width="stretch")
 
 method = "annuity" if method_label == "Annuity" else "declining"
 down_mode = DOWN_MODES[down_label]
@@ -561,11 +515,8 @@ results = simulate(
 )
 
 with plan_tab:
-    st.subheader("Your home-buying estimate", anchor="estimate")
-    if manual_price is None:
-        st.caption(f"{area:g} m² apartment in {district} · {ward}")
-    else:
-        st.caption("Your apartment price, compared under three financial scenarios.")
+    location = f"{area:g} m² · {district} · {ward}" if manual_price is None else "Manual price"
+    st.caption(f"{location}  ·  {years}-year horizon  ·  Edit inputs in the sidebar and select Check affordability.")
     selected_sid = st.segmented_control(
         "Financial scenario", SCENARIO_IDS, default="base", key="selected_scenario",
         format_func=SCENARIO_LABELS.get, required=True,
@@ -592,14 +543,20 @@ with plan_tab:
         f'<p class="estimate-note">{html.escape(sub)}</p></div></div>'
     )
     cells = "".join(
-        f'<div class="milestone-item"><span class="milestone-art {art}" aria-hidden="true"></span>'
+        f'<div class="milestone-item"><span class="step">{art}</span>'
         f'<div><span class="estimate-label">{label}</span>'
         f'<span class="milestone-value">{html.escape(short_duration(milestones[key], max_months))}</span></div></div>'
-        for label, key, art in (("Down payment", "down_payment", "savings"),
-                                ("Mortgage", "affordable_loan", "buying"),
-                                ("Full cash purchase", "cash", "prices"))
+        for label, key, art in (("Down payment ready", "down_payment", "01"),
+                                ("Affordable mortgage", "affordable_loan", "02"),
+                                ("Full cash purchase", "cash", "03"))
     )
-    st.html(f'<div class="milestones" aria-live="polite">{cells}</div>')
+    balance = income - expense
+    share = f"{100 * balance / income:.1f}%" if income else "N/A"
+    st.html(f'<div class="milestones" aria-live="polite">{cells}</div>'
+            f'<div class="budget"><div><span>Current savings</span><b>{format_vnd(savings)}</b></div>'
+            f'<div><span>Monthly balance</span><b>{format_vnd(balance)}</b></div>'
+            f'<div><span>Share of income saved</span><b>{share}</b></div></div>')
+    st.caption("Mortgage and cash are alternative paths. Dates depend on the selected assumptions.")
     if changed and selected_sid == "base":
         st.caption("The base scenario uses your edited assumptions.")
     if income <= expense:
@@ -628,7 +585,10 @@ with plan_tab:
             )
     st.html('<div id="scenario-details"></div>')
     with st.expander("Compare all three scenarios"):
-        st.table(comparison_frame(results))
+        comparison = comparison_frame(results)
+        st.dataframe(comparison, width="stretch", height=435)
+        st.download_button("Download comparison (CSV)", comparison.to_csv().encode("utf-8-sig"),
+                           "hanoi-scenarios.csv", "text/csv")
 
     # ---------------------------------------------------------------- Details for the selected scenario
     st.html('<div id="loan-schedule"></div>')
@@ -682,7 +642,7 @@ with plan_tab:
         st.altair_chart(chart, width="stretch")
     with right.container(border=True, key=f"chart-income-{sid}"):
         st.markdown("**Income and monthly repayments**")
-        income_colors = {"Income": "#7b4ce7", **PAYMENT_COLORS}
+        income_colors = {"Income": "#ab172e", **PAYMENT_COLORS}
         income_chart = (
             alt.Chart(income_frame(item))
             .mark_line(strokeWidth=2.5)
@@ -776,7 +736,7 @@ with plan_tab:
                     axis=alt.Axis(
                         labelOverlap=False,  # show every district name
                         labelFontWeight=alt.condition(chosen, alt.value("bold"), alt.value("normal")),
-                        labelColor=alt.condition(chosen, alt.value("#322744"), alt.value("#68616f")),
+                        labelColor=alt.condition(chosen, alt.value("#192c43"), alt.value("#565f6a")),
                     ),
                 )
                 span = (
@@ -823,7 +783,7 @@ with plan_tab:
                    "Source notes retain their original language.")
         if rate_shift:
             st.warning(f"Adding {rate_shift:g} percentage points to post-promotion rates in all three scenarios.")
-        st.dataframe(assumptions_frame(used_scenarios, changed), hide_index=True, width="stretch")
+        st.dataframe(assumptions_frame(used_scenarios, changed, rate_shift), hide_index=True, width="stretch")
         st.markdown(
             "- Income, expenses and expense growth use your inputs across all three scenarios.\n"
             "- Affordability uses income and expenses in the purchase month and the peak repayment "
@@ -832,20 +792,6 @@ with plan_tab:
             "- Method and formula details: `src/simulation/README.md`."
         )
     st.caption(DISCLAIMER)
-
-    st.subheader("Take a closer look")
-    st.html(
-        '<div class="guides">'
-        '<article><div class="guide-picture prices" role="img" aria-label="Apartment building and trees"></div>'
-        '<h3>Estimate apartment prices</h3><p>Choose the district, area and rooms in the sidebar.</p>'
-        '<a href="#estimate">Back to your estimate</a></article>'
-        '<article><div class="guide-picture savings" role="img" aria-label="Property report and magnifying glass"></div>'
-        '<h3>Plan your savings</h3><p>Understand income, expenses and your savings timeline.</p>'
-        '<a href="#assumptions">Review assumptions</a></article>'
-        '<article><div class="guide-picture buying" role="img" aria-label="Keys and a handshake over a loan agreement"></div>'
-        '<h3>Compare buying options</h3><p>See the difference between cash and a mortgage.</p>'
-        '<a href="#loan-schedule">View your financial timeline</a></article></div>'
-    )
 
 
 with data_tab:
@@ -856,5 +802,5 @@ with ml_tab:
 
 st.html(
     '<footer class="site-footer">Housing affordability for fresh graduates in Hanoi · HUST · SOICT'
-    '<br>Property photograph: Property Pulse (MIT). Illustrations created for this project.</footer>'
+    ' · IT4142E · Student project</footer>'
 )
